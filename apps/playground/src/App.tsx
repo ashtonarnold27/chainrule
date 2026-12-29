@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { ThemeButton } from "./ui/ThemeButton.tsx";
 
 const LABS: { id: string; title: string; Lab: ComponentType }[] = [
   { id: "shapes", title: "Shapes", Lab: lazy(() => import("./labs/shapes/Shapes.tsx")) },
   { id: "digits", title: "Digits", Lab: lazy(() => import("./labs/digits/Digits.tsx")) },
+  { id: "handwriting", title: "Handwriting", Lab: lazy(() => import("./labs/handwriting/Handwriting.tsx")) },
   { id: "text", title: "Text", Lab: lazy(() => import("./labs/text/Text.tsx")) },
   { id: "optimizers", title: "Optimizers", Lab: lazy(() => import("./labs/optimizers/Optimizers.tsx")) },
   { id: "calculus", title: "Calculus", Lab: lazy(() => import("./labs/calculus/Calculus.tsx")) },
@@ -21,6 +22,9 @@ export function App() {
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
   }, []);
+  const here = useRef<HTMLAnchorElement>(null);
+  // On a narrow screen the row of labs scrolls sideways.
+  useEffect(() => here.current?.scrollIntoView({ block: "nearest", inline: "center" }), [id]);
   const { Lab, title } = LABS.find((l) => l.id === id)!;
   return (
     <>
@@ -37,7 +41,7 @@ export function App() {
         </a>
         <nav aria-label="Labs">
           {LABS.map((l) => (
-            <a key={l.id} href={`#${l.id}`} aria-current={l.id === id ? "page" : undefined}>
+            <a key={l.id} ref={l.id === id ? here : undefined} href={`#${l.id}`} aria-current={l.id === id ? "page" : undefined}>
               {l.title}
             </a>
           ))}

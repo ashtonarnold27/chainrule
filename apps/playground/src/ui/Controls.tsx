@@ -33,15 +33,17 @@ export function Slider(props: {
   show?: string;
   onChange(value: number): void;
 }) {
+  const id = useId();
+  // A label around all three would name the output, which comes first, and not the slider.
   return (
-    <label className="slider">
-      <span>{props.label}</span>
-      <output>{props.show ?? props.value}</output>
+    <div className="slider">
+      <label htmlFor={id}>{props.label}</label>
+      <output htmlFor={id}>{props.show ?? props.value}</output>
       <input
-        type="range" min={props.min} max={props.max} step={props.step} value={props.value}
+        id={id} type="range" min={props.min} max={props.max} step={props.step} value={props.value}
         onChange={(e) => props.onChange(Number(e.target.value))}
       />
-    </label>
+    </div>
   );
 }
 

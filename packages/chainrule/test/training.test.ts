@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   Activation, Adam, argmax, clipGradNorm, Conv2d, crossEntropy, Dropout, Flatten, grad, Linear, MaxPool2d,
-  noGrad, ones, Random, Sequential, Tensor, tensor, Transformer, warmupCosine, type Module,
+  Memory, noGrad, ones, Random, Sequential, Tensor, tensor, Transformer, warmupCosine, WeightAverage, type Module,
 } from "../src/index.ts";
 
 function spiral(perArm: number, rng: Random): { x: Tensor; labels: number[] } {
@@ -104,6 +104,32 @@ describe("the transformer", () => {
     const after = model.logits(Int32Array.of(1, 2, 3, 0), 1).slice(1, 0, 3).data;
     expect(after).toEqual(before);
   });
+
+  test("reading piece by piece with a memory gives the same scores as reading it all again", () => {
+    const model = new Transformer({ ...config, layers: 2 }, new Random(3));
+    const ids = Int32Array.of(4, 0, 2, 2, 1, 3, 0, 4);
+    const whole = model.logits(ids, 1);
+    const memory = new Memory();
+    for (const [from, to] of [[0, 3], [3, 4], [4, 8]] as const) {
+      const part = model.logits(ids.slice(from, to), 1, memory);
+      const wanted = whole.slice(1, from, to);
+      expect(part.shape).toEqual(wanted.shape);
+      part.data.forEach((v, i) => expect(v).toBeCloseTo(wanted.data[i]!, 5));
+    }
+    expect(() => model.logits(Int32Array.of(1), 1, memory)).toThrow(/at most 0/);
+  });
+
+  test("writes the same with a memory as by rereading, and carries on past a full context", () => {
+    const model = new Transformer(config, new Random(3));
+    const rng = new Random(8);
+    const slow = [1, 2];
+    while (slow.length < 9) {
+      const scores = model.logits(Int32Array.from(slow), 1).slice(1, slow.length - 1, slow.length);
+      slow.push(rng.choice(scores.softmax().data));
+    }
+    expect([1, 2, ...model.generate([1, 2], 7, new Random(8), 1)]).toEqual(slow);
+    expect([...model.generate([1, 2], 50, new Random(8), 1)]).toHaveLength(50);
+  });
 });
 
 describe("the parts around training", () => {
@@ -137,6 +163,19 @@ describe("the parts around training", () => {
     expect([...x.grad!.data]).toEqual([3, 4]);
     clipGradNorm([x], 1);
     expect(Math.hypot(...x.grad!.data)).toBeCloseTo(1, 6);
+  });
+
+  test("averaged weights are used only where asked for", () => {
+    const x = tensor([0], { requiresGrad: true });
+    const average = new WeightAverage([x], 0.5);
+    for (const value of [4, 8]) {
+      x.data[0] = value;
+      average.update();
+    }
+    // Keeps 1/10 of 0, then 2/11 of what that gave.
+    expect(average.use(() => x.item())).toBeCloseTo((0.9 * 4 * 2) / 11 + (8 * 9) / 11, 5);
+    expect(() => average.use(() => { throw new Error("stop"); })).toThrow("stop");
+    expect(x.item()).toBe(8);
   });
 
   test("the learning rate warms up, peaks and settles", () => {

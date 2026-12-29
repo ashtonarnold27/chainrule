@@ -4,6 +4,7 @@ import { History } from "../src/engine/history.ts";
 import { centre } from "../src/labs/digits/data.ts";
 import { DigitsSession } from "../src/labs/digits/session.ts";
 import { DATASETS, sample } from "../src/labs/shapes/datasets.ts";
+import { AREA, HandwritingSession, SHEET } from "../src/labs/handwriting/session.ts";
 import { ShapesSession, type ShapesConfig } from "../src/labs/shapes/session.ts";
 import { milestones, TextSession, type Piece } from "../src/labs/text/session.ts";
 import { compact, percent, ticks } from "../src/ui/format.ts";
@@ -86,6 +87,47 @@ describe("digits", () => {
 
   test("an empty pad stays empty", () => {
     expect(centre(new Float32Array(100), 10).every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe("handwriting", () => {
+  // Digit d is a bar at height 2d + 4, moved sideways a little from picture to picture.
+  const train = 300;
+  const pixels = new Uint8Array(train * 784);
+  const labels = Uint8Array.from({ length: train }, (_, i) => i % 10);
+  labels.forEach((d, i) => {
+    for (const row of [2 * d + 4, 2 * d + 5]) pixels.fill(255, i * 784 + row * 28 + 2 + (i % 7), i * 784 + row * 28 + 18 + (i % 7));
+  });
+  const session = new HandwritingSession({ data: { pixels, labels, train, test: 0 }, seed: 1 });
+
+  test("learns to write what it is asked for", () => {
+    session.tell({ digits: [7, 0, 7], noise: 1, steps: 8, guidance: 1 });
+    const before = session.frame();
+    expect(before.recognised).toBeLessThan(SHEET / 2);
+    for (let i = 0; i < 250; i++) session.step();
+    const frame = session.frame();
+    expect(frame.recognised).toBeGreaterThan(SHEET * 0.9);
+    expect(frame.stages).toHaveLength(9 * 3 * AREA);
+    // The bar of a 7 fills row 9 of 14.
+    const written = frame.stages.subarray(8 * 3 * AREA);
+    const row = (digit: number, y: number): number =>
+      written.slice(digit * AREA + y * 14, digit * AREA + (y + 1) * 14).reduce((a, b) => a + b);
+    const darkest = [0, 1, 2].map((d) => Array.from({ length: 14 }, (_, y) => row(d, y)).reduce((best, v, y, all) => (v > all[best]! ? y : best), 0));
+    expect(darkest).toEqual([9, 2, 9]);
+  });
+
+  test("the same wish gives the same picture, and other noise another", () => {
+    const write = (noise: number): Float32Array => {
+      session.tell({ digits: [3], noise, steps: 4, guidance: 2 });
+      return session.frame().stages;
+    };
+    expect(write(1)).toEqual(write(1));
+    expect(write(2)).not.toEqual(write(1));
+  });
+
+  test("an empty wish is fine", () => {
+    session.tell({ digits: [], noise: 1, steps: 4, guidance: 2 });
+    expect(session.frame().stages).toHaveLength(0);
   });
 });
 

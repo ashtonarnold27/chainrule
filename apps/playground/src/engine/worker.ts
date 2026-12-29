@@ -1,4 +1,5 @@
 import { DigitsSession } from "../labs/digits/session.ts";
+import { HandwritingSession } from "../labs/handwriting/session.ts";
 import { ShapesSession } from "../labs/shapes/session.ts";
 import { TextSession } from "../labs/text/session.ts";
 import type { FromWorker, Session, ToWorker } from "./protocol.ts";
@@ -6,6 +7,7 @@ import type { FromWorker, Session, ToWorker } from "./protocol.ts";
 const labs: Record<string, (config: any) => Session<any, any>> = {
   shapes: (config) => new ShapesSession(config),
   digits: (config) => new DigitsSession(config),
+  handwriting: (config) => new HandwritingSession(config),
   text: (config) => new TextSession(config),
 };
 

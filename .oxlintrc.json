@@ -1,12 +1,39 @@
 {
-  "plugins": ["typescript", "unicorn", "react", "oxc", "import"],
-  "categories": { "correctness": "error", "suspicious": "error", "perf": "warn" },
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "react",
+    "oxc",
+    "import"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "warn"
+  },
   "rules": {
     "unicorn/no-new-array": "off",
     "react/react-in-jsx-scope": "off",
     "import/no-unassigned-import": "off",
     "no-await-in-loop": "off",
-    "no-shadow": "off"
+    "no-shadow": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "eslint/no-underscore-dangle": [
+      "error",
+      {
+        "allow": [
+          "__heap_base"
+        ]
+      }
+    ],
+    "unicorn/require-post-message-target-origin": "off",
+    "oxc/no-map-spread": "off",
+    "react/exhaustive-effect-dependencies": "off",
+    "react/memo-dependencies": "off",
+    "react/set-state-in-effect": "off"
   },
-  "ignorePatterns": ["**/*.generated.ts", "**/dist"]
+  "ignorePatterns": [
+    "**/*.generated.ts",
+    "**/dist"
+  ]
 }

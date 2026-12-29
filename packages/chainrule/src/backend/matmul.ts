@@ -1,4 +1,4 @@
-import { KERNELS_BASE64 } from "./kernels.generated.ts";
+import { arena, wasm } from "./wasm.ts";
 
 /** One product, or a stack of them: `C[i] = op(A[i]) * op(B[i])`, where op may transpose. */
 export interface MatmulSpec {
@@ -41,65 +41,23 @@ export function matmulPlain(
   }
 }
 
-interface Kernels {
-  memory: WebAssembly.Memory;
-  __heap_base: WebAssembly.Global;
-  scratch_len(k: number, m: number): number;
-  gemm(
-    batch: number, n: number, k: number, m: number,
-    a: number, transA: number, b: number, transB: number, c: number, scratch: number,
-  ): void;
-}
-
-const PAGE = 65536;
-let kernels: Kernels | null | undefined;
-let enabled = true;
-
-/** Compiled on first use. Stays null where WebAssembly SIMD is missing or blocked. */
-function load(): Kernels | null {
-  if (kernels !== undefined) return kernels;
-  try {
-    const bytes = Uint8Array.from(atob(KERNELS_BASE64), (ch) => ch.charCodeAt(0));
-    const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
-    kernels = instance.exports as unknown as Kernels;
-  } catch {
-    kernels = null;
-  }
-  return kernels;
-}
-
-/** Which implementation multiplies large matrices right now. */
-export function matmulBackend(): "wasm-simd" | "javascript" {
-  return enabled && load() ? "wasm-simd" : "javascript";
-}
-
-/** Turns the WebAssembly kernel off or on, for tests and benchmarks. */
-export function useWasm(on: boolean): void {
-  enabled = on;
-}
-
 /** Below this many multiplications the copy into WebAssembly memory costs more than it saves. */
 const WORTH_COPYING = 2048;
 
 /** Multiplies with the fastest implementation available. `c` must arrive filled with zeros. */
 export function matmulInto(a: NumericArray, b: NumericArray, c: NumericArray, spec: MatmulSpec): void {
-  const { batch, n, k, m } = spec;
+  const { batch, n, k, m, transA, transB } = spec;
   const single = a instanceof Float32Array && b instanceof Float32Array && c instanceof Float32Array;
-  const wasm = single && enabled && batch * n * k * m >= WORTH_COPYING ? load() : null;
-  if (!wasm) return matmulPlain(a, b, c, spec);
+  const kernels = single && batch * n * k * m >= WORTH_COPYING ? wasm() : null;
+  if (!kernels) return matmulPlain(a, b, c, spec);
 
-  const base = (wasm.__heap_base.value + 15) & ~15;
-  const at = { a: 0, b: a.length, c: a.length + b.length, scratch: a.length + b.length + c.length };
-  const bytes = base + 4 * (at.scratch + wasm.scratch_len(k, m));
-  const missing = bytes - wasm.memory.buffer.byteLength;
-  if (missing > 0) wasm.memory.grow(Math.ceil(missing / PAGE));
-
-  const heap = new Float32Array(wasm.memory.buffer, base);
-  heap.set(a as Float32Array, at.a);
-  heap.set(b as Float32Array, at.b);
-  wasm.gemm(
+  const inputs = a.length + b.length;
+  const heap = arena(kernels, inputs + c.length + kernels.scratch_len(k, m));
+  heap.floats.set(a, 0);
+  heap.floats.set(b, a.length);
+  kernels.gemm(
     batch, n, k, m,
-    base + 4 * at.a, +spec.transA, base + 4 * at.b, +spec.transB, base + 4 * at.c, base + 4 * at.scratch,
+    heap.at(0), +transA, heap.at(a.length), +transB, heap.at(inputs), heap.at(inputs + c.length),
   );
-  (c as Float32Array).set(heap.subarray(at.c, at.c + c.length));
+  c.set(heap.floats.subarray(inputs, inputs + c.length));
 }

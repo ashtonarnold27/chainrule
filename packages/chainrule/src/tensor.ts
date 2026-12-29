@@ -160,8 +160,7 @@ export class Tensor {
   /** Swaps the last two axes. */
   transpose(): Tensor {
     const order = this.shape.map((_, i) => i);
-    order.push(...order.splice(-2).reverse());
-    return ops.permute(this, order);
+    return ops.permute(this, [...order.slice(0, -2), ...order.slice(-2).toReversed()]);
   }
   slice(axis: number, start: number, end: number): Tensor {
     return ops.slice(this, axis, start, end);

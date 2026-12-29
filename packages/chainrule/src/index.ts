@@ -1,6 +1,6 @@
 export { grad, hessian, hvp, isRecording, noGrad, topologicalOrder } from "./autograd.ts";
 export type { GradOptions, GraphNode } from "./autograd.ts";
-export { matmulBackend, useWasm } from "./backend/matmul.ts";
+export { backend, useWasm } from "./backend/wasm.ts";
 export * from "./nn/layers.ts";
 export { Module } from "./nn/module.ts";
 export * from "./nn/transformer.ts";

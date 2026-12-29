@@ -1,4 +1,5 @@
 import { record } from "../autograd.ts";
+import { mapWithWasm } from "../backend/wasm.ts";
 import { sizeOf, type Shape } from "../shape.ts";
 import { Tensor } from "../tensor.ts";
 import { allocate, assertShape, exp, mul, neg, softplus, sub } from "./arithmetic.ts";
@@ -10,7 +11,8 @@ export function softmax(a: Tensor): Tensor {
   const width = a.shape.at(-1) ?? 1;
   const out = allocate(a.size, a);
   const x = a.data;
-  for (let start = 0; start < x.length; start += width) {
+  const done = mapWithWasm(x, out, (k, from, to) => k.softmax(x.length / width, width, from, to));
+  for (let start = done ? x.length : 0; start < x.length; start += width) {
     const end = start + width;
     let top = -Infinity;
     for (let i = start; i < end; i++) if (x[i]! > top) top = x[i]!;

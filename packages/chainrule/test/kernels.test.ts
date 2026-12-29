@@ -1,13 +1,13 @@
 import * as fc from "fast-check";
 import { afterEach, expect, test } from "vitest";
 import { matmulInto, matmulPlain, type MatmulSpec } from "../src/backend/matmul.ts";
-import { matmul, matmulBackend, Random, tensor, useWasm } from "../src/index.ts";
+import { backend, gelu, grad, matmul, Random, tensor, useWasm } from "../src/index.ts";
 import { worstError } from "./check.ts";
 
 afterEach(() => useWasm(true));
 
 test("this machine runs the WebAssembly kernel", () => {
-  expect(matmulBackend()).toBe("wasm-simd");
+  expect(backend()).toBe("wasm-simd");
 });
 
 test("a product small enough to check by hand", () => {
@@ -48,6 +48,29 @@ test("turning WebAssembly off changes the speed, not the answer", () => {
   const [a, b] = [rng.normalTensor([40, 50]), rng.normalTensor([50, 30])];
   const fast = matmul(a, b);
   useWasm(false);
-  expect(matmulBackend()).toBe("javascript");
+  expect(backend()).toBe("javascript");
   expect(worstError(matmul(a, b).data, fast.data)).toBeLessThan(1e-5);
+});
+
+test("the WebAssembly exponentials agree with Math's, at any length", () => {
+  const x = new Random(3).normalTensor([7, 93], 4).track();
+  const every = (): number[][] => {
+    const y = gelu(x);
+    return [y, grad(y.sum(), [x])[0]!, x.softmax()].map((t) => [...t.data]);
+  };
+  const fast = every();
+  useWasm(false);
+  every().forEach((slow, i) => expect(worstError(fast[i]!, slow)).toBeLessThan(4e-6));
+});
+
+test("softmax copes with extremes the same way on both sides", () => {
+  const row = new Float32Array(66).fill(-Infinity);
+  row[3] = 5000;
+  row[40] = 5000;
+  row[65] = 4000;
+  for (const on of [true, false]) {
+    useWasm(on);
+    const out = tensor(row).softmax().data;
+    expect([out[0], out[3], out[40], out[65]]).toEqual([0, 0.5, 0.5, 0]);
+  }
 });

@@ -1,9 +1,10 @@
 import { record } from "../autograd.ts";
+import { mapWithWasm } from "../backend/wasm.ts";
 import { broadcastShape, sameShape, show, sizeOf } from "../shape.ts";
 import { Tensor, type Data } from "../tensor.ts";
 import { broadcastTo, sumTo } from "./movement.ts";
 
-/** An uninitialised-to-zero buffer in the wider precision of the operands. */
+/** An array of zeros in the wider precision of the operands. */
 export function allocate(n: number, ...like: Tensor[]): Data {
   return like.some((t) => t.data instanceof Float64Array) ? new Float64Array(n) : new Float32Array(n);
 }
@@ -182,6 +183,7 @@ export function pow(a: Tensor, p: number): Tensor {
 /** The smooth cousin of relu that transformers use, in the tanh form GPT-2 made common. */
 export function gelu(a: Tensor): Tensor {
   return unary("gelu", a, (x, y) => {
+    if (mapWithWasm(x, y, (k, from, to) => k.gelu(x.length, from, to))) return;
     for (let i = 0; i < y.length; i++) {
       const v = x[i]!;
       y[i] = 0.5 * v * (1 + Math.tanh(GELU_A * (v + GELU_B * v * v * v)));
@@ -193,6 +195,7 @@ const GELU_B = 0.044715;
 
 function geluSlope(a: Tensor): Tensor {
   return unary("gelu'", a, (x, y) => {
+    if (mapWithWasm(x, y, (k, from, to) => k.gelu_slope(x.length, from, to))) return;
     for (let i = 0; i < y.length; i++) {
       const v = x[i]!;
       const t = Math.tanh(GELU_A * (v + GELU_B * v * v * v));

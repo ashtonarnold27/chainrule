@@ -1,6 +1,7 @@
-//! Matrix multiplication for `chainrule`, the one operation that dominates training time.
+//! The loops that dominate training time for `chainrule`: matrix products, and the exponentials
+//! inside softmax and gelu, which scalar JavaScript evaluates one slow call at a time.
 //!
-//! The layout follows Goto and van de Geijn: the matrices are cut into blocks that fit in
+//! The matrix product follows Goto and van de Geijn: the matrices are cut into blocks that fit in
 //! cache, each block is copied into the exact order the inner loop reads it in, and a small
 //! hand-vectorised "microkernel" multiplies 6 rows by 8 columns at a time while keeping the
 //! whole 6x8 result in registers.
@@ -170,5 +171,107 @@ unsafe fn microkernel(depth: usize, mut a: *const f32, mut b: *const f32, c: *mu
             v128_store(p.cast(), f32x4_add(v128_load(p.cast()), lo));
             v128_store(p.add(4).cast(), f32x4_add(v128_load(p.add(4).cast()), hi));
         }
+    }
+}
+
+/// e^x for four numbers, good to about one unit in the last place.
+///
+/// x is split into n ln2 + r with |r| < ln2 / 2. A polynomial gives e^r (the coefficients are from
+/// Cephes), and adding n to the exponent bits multiplies by 2^n.
+#[inline(always)]
+fn exp(x: v128) -> v128 {
+    let tiny = f32x4_lt(x, f32x4_splat(-87.0));
+    let x = f32x4_pmax(f32x4_pmin(x, f32x4_splat(88.0)), f32x4_splat(-87.0));
+    let n = f32x4_nearest(f32x4_mul(x, f32x4_splat(core::f32::consts::LOG2_E)));
+    // ln2 in two parts, so that subtracting n of them loses no digits.
+    let r = f32x4_sub(x, f32x4_mul(n, f32x4_splat(0.693_359_4)));
+    let r = f32x4_sub(r, f32x4_mul(n, f32x4_splat(-2.121_944_4e-4)));
+    let mut p = f32x4_splat(1.987_569_1e-4);
+    for c in [1.398_199_9e-3, 8.333_452e-3, 4.166_579_6e-2, 1.666_666_5e-1, 0.5, 1.0, 1.0] {
+        p = f32x4_add(f32x4_mul(p, r), f32x4_splat(c));
+    }
+    let power = i32x4_shl(i32x4_add(i32x4_trunc_sat_f32x4(n), i32x4_splat(127)), 23);
+    v128_andnot(f32x4_mul(p, power), tiny)
+}
+
+/// Applies `f` to `len` numbers, four at a time, padding the last group with `fill`.
+#[inline(always)]
+unsafe fn map(len: usize, x: *const f32, y: *mut f32, fill: f32, f: impl Fn(v128) -> v128) {
+    let whole = len & !3;
+    unsafe {
+        for i in (0..whole).step_by(4) {
+            v128_store(y.add(i).cast(), f(v128_load(x.add(i).cast())));
+        }
+        if whole < len {
+            let mut last = [fill; 4];
+            core::ptr::copy_nonoverlapping(x.add(whole), last.as_mut_ptr(), len - whole);
+            let out = f(v128_load(last.as_ptr().cast()));
+            v128_store(last.as_mut_ptr().cast(), out);
+            core::ptr::copy_nonoverlapping(last.as_ptr(), y.add(whole), len - whole);
+        }
+    }
+}
+
+/// Turns each row of `width` numbers into probabilities.
+///
+/// # Safety
+/// `x` and `y` must be valid for `rows * width` floats.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn softmax(rows: usize, width: usize, x: *const f32, y: *mut f32) {
+    for row in 0..rows {
+        unsafe {
+            let (x, y) = (x.add(row * width), y.add(row * width));
+            let top = (0..width).fold(f32::NEG_INFINITY, |top, i| top.max(*x.add(i)));
+            let shift = f32x4_splat(top);
+            map(width, x, y, f32::NEG_INFINITY, |v| exp(f32x4_sub(v, shift)));
+            let total = (0..width).fold(0.0, |sum, i| sum + *y.add(i));
+            let scale = f32x4_splat(1.0 / total);
+            map(width, y, y, 0.0, |v| f32x4_mul(v, scale));
+        }
+    }
+}
+
+const GELU_A: f32 = 0.797_884_6; // sqrt(2 / pi)
+const GELU_B: f32 = 0.044_715;
+
+/// tanh(a (x + b x^3)), the curve inside gelu.
+#[inline(always)]
+fn gelu_tanh(x: v128) -> v128 {
+    let one = f32x4_splat(1.0);
+    let cube = f32x4_mul(f32x4_mul(x, x), f32x4_splat(GELU_B));
+    let u = f32x4_mul(f32x4_mul(x, f32x4_splat(GELU_A)), f32x4_add(one, cube));
+    let e = exp(f32x4_add(u, u));
+    f32x4_sub(one, f32x4_div(f32x4_splat(2.0), f32x4_add(e, one)))
+}
+
+/// # Safety
+/// `x` and `y` must be valid for `len` floats.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gelu(len: usize, x: *const f32, y: *mut f32) {
+    let (half, one) = (f32x4_splat(0.5), f32x4_splat(1.0));
+    unsafe {
+        map(len, x, y, 0.0, |v| {
+            f32x4_mul(f32x4_mul(half, v), f32x4_add(one, gelu_tanh(v)))
+        });
+    }
+}
+
+/// The derivative of gelu.
+///
+/// # Safety
+/// `x` and `y` must be valid for `len` floats.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gelu_slope(len: usize, x: *const f32, y: *mut f32) {
+    let (half, one) = (f32x4_splat(0.5), f32x4_splat(1.0));
+    unsafe {
+        map(len, x, y, 0.0, |v| {
+            let t = gelu_tanh(v);
+            let steep = f32x4_add(
+                f32x4_splat(GELU_A),
+                f32x4_mul(f32x4_mul(v, v), f32x4_splat(3.0 * GELU_A * GELU_B)),
+            );
+            let bump = f32x4_mul(f32x4_mul(v, f32x4_sub(one, f32x4_mul(t, t))), steep);
+            f32x4_mul(half, f32x4_add(f32x4_add(one, t), bump))
+        });
     }
 }

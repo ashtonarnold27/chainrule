@@ -7,6 +7,8 @@ export { Module } from "./nn/module.ts";
 export * from "./nn/transformer.ts";
 export * from "./ops/index.ts";
 export * from "./optim.ts";
+export { Crew, serve } from "./parallel.ts";
+export type { Port, Task } from "./parallel.ts";
 export { Random } from "./random.ts";
 export type { Shape } from "./shape.ts";
 export { full, ones, Tensor, tensor, zeros } from "./tensor.ts";

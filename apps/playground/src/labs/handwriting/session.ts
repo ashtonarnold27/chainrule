@@ -1,6 +1,6 @@
-import { Adam, FlowModel, Random, Tensor, warmupCosine, WeightAverage } from "chainrule";
+import { Adam, Crew, FlowModel, Random, Tensor, warmupCosine, WeightAverage, type Task } from "chainrule";
 import { History, type HistoryView } from "../../engine/history.ts";
-import type { Session } from "../../engine/protocol.ts";
+import { nobody, SHARDS, type Session } from "../../engine/protocol.ts";
 import type { DigitData } from "../digits/session.ts";
 
 export interface HandwritingConfig {
@@ -41,6 +41,25 @@ const BATCH = 128;
 const REFRESH = 25;
 const PEAK_RATE = 3e-3;
 
+export interface HandwritingShard {
+  examples: Float32Array;
+  labels: number[];
+  /** For the noise, so that it does not matter who works on this shard. */
+  seed: number;
+}
+
+const build = (rng: Random): FlowModel => new FlowModel({ size: AREA, classes: 10, width: 160, blocks: 3 }, rng);
+
+function taskOf(model: FlowModel): Task<HandwritingShard> {
+  return {
+    parameters: model.parameters(),
+    loss: ({ examples, labels, seed }) => model.loss(new Tensor(examples, [labels.length, AREA]), labels, new Random(seed)),
+  };
+}
+
+/** The same work for a helper, which gets its weights with every batch. */
+export const handwritingTask = (): Task<HandwritingShard> => taskOf(build(new Random()));
+
 export class HandwritingSession implements Session<HandwritingFrame, Wish> {
   readonly limit = LIMIT;
   readonly #labels: Uint8Array;
@@ -49,6 +68,7 @@ export class HandwritingSession implements Session<HandwritingFrame, Wish> {
   readonly #pictures: Float32Array;
   readonly #rng: Random;
   readonly #model: FlowModel;
+  readonly #crew: Crew<HandwritingShard>;
   readonly #optimizer: Adam;
   readonly #average: WeightAverage;
   readonly #history = new History(["loss"], 300);
@@ -61,32 +81,27 @@ export class HandwritingSession implements Session<HandwritingFrame, Wish> {
   #recognised = 0;
   #answer = { digits: [] as number[], stages: new Float32Array(0), closest: new Float32Array(0) };
 
-  constructor({ data, seed }: HandwritingConfig) {
+  constructor({ data, seed }: HandwritingConfig, hire = nobody) {
     this.#labels = data.labels;
     this.#train = data.train;
     this.#pictures = halve(data.pixels, data.train);
     this.#rng = new Random(seed);
-    this.#model = new FlowModel({ size: AREA, classes: 10, width: 160, blocks: 3 }, this.#rng);
-    const parameters = this.#model.parameters();
+    this.#model = build(this.#rng);
+    const task = taskOf(this.#model);
+    const { parameters } = task;
+    this.#crew = new Crew(task, hire("handwriting", null));
     this.#optimizer = new Adam(parameters, { lr: PEAK_RATE });
     this.#average = new WeightAverage(parameters, 0.995);
     this.#sheetNoise = noise(SHEET, 5);
   }
 
-  step(): void {
-    const examples = new Float32Array(BATCH * AREA);
-    const labels = Array.from({ length: BATCH }, (_, i) => {
-      const pick = this.#rng.int(this.#train);
-      examples.set(this.#pictures.subarray(pick * AREA, (pick + 1) * AREA), i * AREA);
-      return this.#labels[pick]!;
-    });
+  async step(): Promise<void> {
+    const shards = Array.from({ length: SHARDS }, () => this.#pick(BATCH / SHARDS));
     this.#optimizer.lr = warmupCosine(this.#steps, PEAK_RATE, 50, LIMIT, PEAK_RATE / 10);
-    this.#optimizer.zeroGrad();
-    const loss = this.#model.loss(new Tensor(examples, [BATCH, AREA]), labels, this.#rng);
-    loss.backward();
+    const loss = await this.#crew.gradients(shards);
     this.#optimizer.step();
     this.#average.update();
-    this.#smooth = this.#steps === 0 ? loss.item() : 0.95 * this.#smooth + 0.05 * loss.item();
+    this.#smooth = this.#steps === 0 ? loss : 0.95 * this.#smooth + 0.05 * loss;
     this.#history.add(this.#steps, { loss: this.#smooth });
     this.#steps++;
   }
@@ -111,6 +126,16 @@ export class HandwritingSession implements Session<HandwritingFrame, Wish> {
       history: this.#history.view(),
       parameters: this.#model.parameterCount(),
     };
+  }
+
+  #pick(count: number): HandwritingShard {
+    const examples = new Float32Array(count * AREA);
+    const labels = Array.from({ length: count }, (_, i) => {
+      const pick = this.#rng.int(this.#train);
+      examples.set(this.#pictures.subarray(pick * AREA, (pick + 1) * AREA), i * AREA);
+      return this.#labels[pick]!;
+    });
+    return { examples, labels, seed: this.#rng.int(2 ** 31) };
   }
 
   /** Writes what was asked for. */

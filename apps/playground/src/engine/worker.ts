@@ -2,19 +2,44 @@ import { DigitsSession } from "../labs/digits/session.ts";
 import { HandwritingSession } from "../labs/handwriting/session.ts";
 import { ShapesSession } from "../labs/shapes/session.ts";
 import { TextSession } from "../labs/text/session.ts";
-import type { FromWorker, Session, ToWorker } from "./protocol.ts";
+import type { Job } from "./helper.ts";
+import { SHARDS, type FromWorker, type Hire, type Session, type ToWorker } from "./protocol.ts";
 
-const labs: Record<string, (config: any) => Session<any, any>> = {
+const labs: Record<string, (config: any, hire: Hire) => Session<any, any>> = {
   shapes: (config) => new ShapesSession(config),
-  digits: (config) => new DigitsSession(config),
-  handwriting: (config) => new HandwritingSession(config),
-  text: (config) => new TextSession(config),
+  digits: (config, hire) => new DigitsSession(config, hire),
+  handwriting: (config, hire) => new HandwritingSession(config, hire),
+  text: (config, hire) => new TextSession(config, hire),
+};
+
+/** Threads that lend a hand, kept for the next network. With this one, there is one for every shard. */
+const helpers: Worker[] = [];
+let ports: MessagePort[] = [];
+/** Ports of networks that were replaced. A step of theirs may still be waiting for answers. */
+let retired: MessagePort[] = [];
+const dismiss = (): void => {
+  for (const port of retired) port.close();
+  retired = [];
+};
+const hire: Hire = (lab, spec) => {
+  const wanted = Math.min(SHARDS, navigator.hardwareConcurrency || 1) - 1;
+  // Older versions of Safari have no workers inside workers.
+  while (typeof Worker !== "undefined" && helpers.length < wanted) {
+    helpers.push(new Worker(new URL("./helper.ts", import.meta.url), { type: "module" }));
+  }
+  ports = helpers.map((helper) => {
+    const { port1, port2 } = new MessageChannel();
+    helper.postMessage({ lab, spec, port: port2 } satisfies Job, [port2]);
+    return port1;
+  });
+  return ports;
 };
 
 let session: Session<any, any> | null = null;
 let id = 0;
 let running = false;
 let looping = false;
+let stepping = false;
 let steps = 0;
 /** The last second or so of progress, never empty: the pace and the rate are measured against it. */
 let recent = [{ steps: 0, time: performance.now() }];
@@ -27,42 +52,55 @@ const SLICE = 12;
 
 // Posting to ourselves comes back after any waiting messages, and without setTimeout's delay.
 const relay = new MessageChannel();
-relay.port1.addEventListener("message", loop);
 relay.port1.start();
-
-function start(): void {
-  if (looping || !running || !session) return;
-  looping = true;
-  loop();
-}
-
-function loop(): void {
-  if (!running || !session) {
-    looping = false;
-    return;
-  }
-  guarded(() => {
-    const began = performance.now();
-    const pace = session!.pace ?? Infinity;
-    const origin = recent[0]!;
-    while (performance.now() - began < SLICE) {
-      if (steps - origin.steps >= ((performance.now() - origin.time) / 1000) * pace) break;
-      train();
-      if (finished()) {
-        running = false;
-        break;
-      }
+const breathe = (): Promise<unknown> =>
+  new Promise((resolve) => {
+    if (session?.pace) setTimeout(resolve, 4);
+    else {
+      relay.port1.addEventListener("message", resolve, { once: true });
+      relay.port2.postMessage(null);
     }
-    recent.push({ steps, time: performance.now() });
-    while (recent.length > 2 && recent.at(-1)!.time - recent[1]!.time > 1000) recent.shift();
   });
-  if (session?.pace) setTimeout(loop, 4);
-  else relay.port2.postMessage(null);
+
+async function loop(): Promise<void> {
+  if (looping) return;
+  looping = true;
+  for (;;) {
+    if (!running || !session) break;
+    await guarded(slice);
+    await breathe();
+  }
+  looping = false;
 }
 
-function train(): void {
-  session!.step();
-  steps++;
+async function slice(): Promise<void> {
+  const began = performance.now();
+  while (running && performance.now() - began < SLICE) {
+    // Looked up every time, because the network may have been replaced during a step.
+    const pace = session?.pace ?? Infinity;
+    const origin = recent[0]!;
+    if (steps - origin.steps >= ((performance.now() - origin.time) / 1000) * pace) break;
+    await train();
+    if (finished()) running = false;
+  }
+  recent.push({ steps, time: performance.now() });
+  while (recent.length > 2 && recent.at(-1)!.time - recent[1]!.time > 1000) recent.shift();
+}
+
+async function train(): Promise<void> {
+  const current = session;
+  // While helpers are busy, messages come in. A second step has to wait, and the network may be replaced.
+  if (!current || stepping) return;
+  stepping = true;
+  try {
+    await current.step();
+    if (session === current) steps++;
+  } catch (error) {
+    if (session === current) throw error;
+  } finally {
+    stepping = false;
+    dismiss();
+  }
 }
 
 const finished = (): boolean => steps >= (session?.limit ?? Infinity);
@@ -74,9 +112,9 @@ function rate(): number {
 }
 
 /** An error in a session reaches the page instead of dying silently in the worker. */
-function guarded(work: () => void): void {
+async function guarded(work: () => void | Promise<void>): Promise<void> {
   try {
-    work();
+    await work();
   } catch (error) {
     running = false;
     post({ type: "failed", id, message: error instanceof Error ? error.message : String(error) });
@@ -91,17 +129,19 @@ self.addEventListener("message", ({ data }: MessageEvent<ToWorker>) =>
         steps = 0;
         mark();
         session = null;
-        session = labs[data.lab]!(data.config);
+        retired.push(...ports);
+        ports = [];
+        if (!stepping) dismiss();
+        session = labs[data.lab]!(data.config, hire);
         break;
       case "run":
         // Counting from now, or it would race to make up for the time spent paused.
         if (!running) mark();
         running = data.on;
-        start();
+        void loop();
         break;
       case "step":
-        if (session) train();
-        break;
+        return train();
       case "tell":
         session?.tell(data.command);
         break;

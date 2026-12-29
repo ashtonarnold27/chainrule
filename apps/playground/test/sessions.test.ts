@@ -61,10 +61,10 @@ describe("digits", () => {
   const labels = Uint8Array.from({ length: train + test_ }, (_, i) => i % 10);
   labels.forEach((d, i) => pixels.fill(255, i * 784 + (2 * d + 4) * 28 + 5, i * 784 + (2 * d + 4) * 28 + 23));
 
-  test("learns, reports honestly and explains itself", () => {
+  test("learns, reports honestly and explains itself", async () => {
     const session = new DigitsSession({ data: { pixels, labels, train, test: test_ }, seed: 1, lr: 3e-3 });
     expect(session.frame().accuracy).toBeLessThan(0.4);
-    for (let i = 0; i < 60; i++) session.step();
+    for (let i = 0; i < 60; i++) await session.step();
     session.tell({ look: Float32Array.from(pixels.subarray(0, 784), (v) => v / 255) });
     const frame = session.frame();
     expect(frame.accuracy).toBe(1 - frame.mistakeCount / test_);
@@ -100,11 +100,11 @@ describe("handwriting", () => {
   });
   const session = new HandwritingSession({ data: { pixels, labels, train, test: 0 }, seed: 1 });
 
-  test("learns to write what it is asked for", () => {
+  test("learns to write what it is asked for", async () => {
     session.tell({ digits: [7, 0, 7], noise: 1, steps: 8, guidance: 1 });
     const before = session.frame();
     expect(before.recognised).toBeLessThan(SHEET / 2);
-    for (let i = 0; i < 250; i++) session.step();
+    for (let i = 0; i < 250; i++) await session.step();
     const frame = session.frame();
     expect(frame.recognised).toBeGreaterThan(SHEET * 0.9);
     expect(frame.stages).toHaveLength(9 * 3 * AREA);
@@ -134,9 +134,9 @@ describe("handwriting", () => {
 describe("text", () => {
   const text = "the cat sat on the mat. ".repeat(120);
 
-  test("learns a rhyme by heart and can say what comes next", () => {
+  test("learns a rhyme by heart and can say what comes next", async () => {
     const session = new TextSession({ text, seed: 1 });
-    for (let i = 0; i < 120; i++) session.step();
+    for (let i = 0; i < 120; i++) await session.step();
     session.tell({ prompt: "the cat s§a" });
     const frame = session.frame();
     expect(frame.prompt).toBe("the cat sa");

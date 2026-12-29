@@ -74,7 +74,7 @@ test("text, optimizers and calculus answer to taps", async ({ page }) => {
 
 test("everything to tap is big enough, in every lab", async ({ page }) => {
   await page.goto("./");
-  for (const lab of ["Shapes", "Digits", "Handwriting", "Text", "Optimizers", "Calculus"]) {
+  for (const lab of ["Shapes", "Digits", "Handwriting", "Text", "Lookup", "Optimizers", "Calculus"]) {
     await page.getByRole("navigation").getByRole("link", { name: lab }).tap();
     await expect(page.getByRole("main", { name: `${lab} lab` }).getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(500);

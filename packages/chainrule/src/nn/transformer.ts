@@ -39,6 +39,8 @@ export class SelfAttention extends Module {
   /** When set, `forward` leaves its weights [batch, heads, to, from] in `pattern`. */
   capture = false;
   pattern: Tensor | null = null;
+  /** Heads whose contribution is left out, to find out what they are good for. */
+  muted: readonly number[] = [];
 
   constructor({ width, heads, layers }: TransformerConfig, rng: Random) {
     super();
@@ -66,6 +68,10 @@ export class SelfAttention extends Module {
     const scores = matmul(q, k, false, true).mul(1 / Math.sqrt(size));
     const weights = softmax(scores.add(causalMask(total).slice(0, total - length, total)));
     if (this.capture) this.pattern = weights.detach();
+    if (this.muted.length > 0) {
+      const audible = Float32Array.from({ length: this.heads }, (_, h) => Number(!this.muted.includes(h)));
+      v = v.mul(new Tensor(audible, [this.heads, 1, 1]));
+    }
     const mixed = permute(matmul(weights, v), [0, 2, 1, 3]).reshape(batch, length, width);
     return this.output.forward(mixed);
   }

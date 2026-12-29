@@ -1,5 +1,6 @@
 import { DigitsSession } from "../labs/digits/session.ts";
 import { HandwritingSession } from "../labs/handwriting/session.ts";
+import { LookupSession } from "../labs/lookup/session.ts";
 import { ShapesSession } from "../labs/shapes/session.ts";
 import { TextSession } from "../labs/text/session.ts";
 import type { Job } from "./helper.ts";
@@ -9,6 +10,7 @@ const labs: Record<string, (config: any, hire: Hire) => Session<any, any>> = {
   shapes: (config) => new ShapesSession(config),
   digits: (config, hire) => new DigitsSession(config, hire),
   handwriting: (config, hire) => new HandwritingSession(config, hire),
+  lookup: (config, hire) => new LookupSession(config, hire),
   text: (config, hire) => new TextSession(config, hire),
 };
 

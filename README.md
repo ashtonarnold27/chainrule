@@ -20,6 +20,7 @@ it learns.
 | **Digits** | Train a convolutional network to read, to about 95% within 20 seconds or so. Then draw a digit and follow it through the filters, or ask which ink decided. |
 | **Handwriting** | Ask for a number and watch it appear out of noise, written by a small generative model that you trained half a minute ago. |
 | **Text** | Watch a 107,000-weight GPT go from noise to something like Shakespeare, one character at a time, and see what each attention head looks at. Or paste your own text. |
+| **Lookup** | Catch a transformer discovering, within seconds, how to look up what came next last time. Remove attention heads to see which ones it needs. |
 | **Optimizers** | Race gradient descent, momentum, RMSProp, Adam and Newton's method down the same hill. |
 | **Calculus** | Type a formula and step through the chain rule on its graph, down to exact second derivatives. |
 
@@ -34,6 +35,8 @@ it learns.
 The library is also a place to ask questions. [docs/experiments.md](docs/experiments.md) has two, each run with
 several seeds and repeatable with one command: how a two-layer transformer learns to look things up while a one-layer
 one cannot, and why the handwriting model predicts the picture and not the direction towards it.
+
+![The lookup lab, where each head of a small transformer can be inspected and removed](docs/images/lookup.jpg)
 
 ![Two-layer transformers learn to look up what came next, one-layer transformers do not](docs/images/induction.svg)
 

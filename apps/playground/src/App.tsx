@@ -6,6 +6,7 @@ const LABS: { id: string; title: string; Lab: ComponentType }[] = [
   { id: "digits", title: "Digits", Lab: lazy(() => import("./labs/digits/Digits.tsx")) },
   { id: "handwriting", title: "Handwriting", Lab: lazy(() => import("./labs/handwriting/Handwriting.tsx")) },
   { id: "text", title: "Text", Lab: lazy(() => import("./labs/text/Text.tsx")) },
+  { id: "lookup", title: "Lookup", Lab: lazy(() => import("./labs/lookup/Lookup.tsx")) },
   { id: "optimizers", title: "Optimizers", Lab: lazy(() => import("./labs/optimizers/Optimizers.tsx")) },
   { id: "calculus", title: "Calculus", Lab: lazy(() => import("./labs/calculus/Calculus.tsx")) },
 ];

@@ -134,6 +134,21 @@ test("text: it can be taught something else", async ({ page }) => {
   await expect(page.locator(".letters button")).toHaveCount(4);
 });
 
+test("lookup: it learns to look things up, and heads can be removed", async ({ page }) => {
+  await page.goto("./#lookup");
+  await page.getByLabel("Write a word").fill("abc-def-gh abc");
+  await expect(page.getByLabel("Write a word")).toHaveValue("ABCDEFGHABC");
+  await page.getByRole("button", { name: "Train", exact: true }).click();
+  await expect.poll(() => percentOf(page, "Right where a row repeats"), { timeout: 55_000 }).toBeGreaterThan(50);
+  await page.getByRole("button", { name: "Layer 1, head 3" }).click();
+  await page.getByRole("button", { name: "Remove this head" }).click();
+  await expect(page.getByRole("button", { name: "Layer 1, head 3, removed" })).toBeVisible();
+  await expect(page.getByText("Without the removed head")).toBeVisible();
+  await page.getByRole("radio", { name: "One" }).check();
+  await expect(page.getByText("Layer 2", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("optimizers: the race runs, and starts where you click", async ({ page }) => {
   await page.goto("./#optimizers");
   await page.getByRole("radio", { name: "Saddle" }).check();
@@ -167,7 +182,7 @@ for (const width of [360, 720]) {
   test(`every lab fits a screen ${width} pixels wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("./");
-    for (const lab of ["Digits", "Handwriting", "Text", "Optimizers", "Calculus", "Shapes"]) {
+    for (const lab of ["Digits", "Handwriting", "Text", "Lookup", "Optimizers", "Calculus", "Shapes"]) {
       await page.getByRole("navigation").getByRole("link", { name: lab }).click();
       await expect(page.getByRole("main", { name: `${lab} lab` }).getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForTimeout(300);

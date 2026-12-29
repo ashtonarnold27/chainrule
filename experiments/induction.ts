@@ -1,16 +1,11 @@
 // When does a small transformer learn to look up what followed last time? See docs/experiments.md.
 import { Adam, clipGradNorm, crossEntropy, logSoftmax, noGrad, Random, takeRows, Transformer, warmupCosine } from "../packages/chainrule/src/index.ts";
+import { repeatingRow } from "../apps/playground/src/labs/lookup/session.ts";
 import { round, study } from "./pool.ts";
 
 const [VOCABULARY, CONTEXT, BATCH, STEPS] = [24, 32, 32, 3000];
 
-/** Random tokens that start repeating after `period` places. A new period per row, so that counting places is no help. */
-function row(rng: Random): { tokens: number[]; period: number } {
-  const period = 6 + rng.int(15);
-  const tokens: number[] = [];
-  for (let i = 0; i <= CONTEXT; i++) tokens.push(i < period ? rng.int(VOCABULARY) : tokens[i - period]!);
-  return { tokens, period };
-}
+const row = (rng: Random): { tokens: number[]; period: number } => repeatingRow(rng, VOCABULARY, CONTEXT + 1);
 
 const configs = [1, 2].flatMap((layers) => [1, 2, 3, 4, 5].map((seed) => ({ layers, seed })));
 

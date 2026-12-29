@@ -210,6 +210,19 @@ i.neg { background: var(--neg); }
 .heads p { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
 .heads button { padding: 4px; height: auto; }
 
+/* Lookup */
+.guessing { gap: 4px; }
+.guessing button { display: grid; justify-items: center; align-content: center; gap: 5px; min-width: 42px; min-height: 76px; font-size: 27px; }
+.guessing small { font: 400 19px/1 var(--serif); color: var(--muted); }
+.guessing small.right { font-weight: 800; color: var(--ink); }
+.expects { font-size: 17px; margin-top: 14px; }
+.expects b { font: 500 26px var(--serif); margin-left: 2px; }
+.expects span { color: var(--muted); font-size: 15px; }
+.heads small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.2; white-space: normal; color: var(--muted); }
+.heads .removed { border-style: dashed; }
+.heads .removed .heatmap { opacity: 0.2; }
+.heads > .note { max-width: 360px; grid-column: auto; }
+
 /* Optimizers */
 .hills { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr); gap: 24px clamp(20px, 3vw, 44px); }
 .map { position: relative; cursor: crosshair; border-radius: 10px; overflow: hidden; margin-bottom: 12px; box-shadow: 0 0 0 1px var(--line); }
@@ -276,6 +289,7 @@ caption { text-align: left; font-weight: 600; font-size: 15px; padding-bottom: 6
 @media (max-width: 560px) {
   .digits { grid-template-columns: minmax(0, 1fr); }
   .input { max-width: 280px; }
+  .guessing button { min-width: 36px; }
   .number { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .heads > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   nav a { padding-inline: 10px; }

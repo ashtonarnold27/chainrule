@@ -45,6 +45,9 @@ job, so each of them alone can be spared.
 In seed 2 the looking back is split between two heads. And the one-layer model is not useless: at 1.86 it has probably
 learned that recent tokens are likely to return.
 
+The **Lookup** lab in the playground is this experiment, live, with 26 letters. Type a word, begin it again, and remove
+heads yourself.
+
 ## Predict the picture, or the direction?
 
 **Question.** The handwriting model walks from noise to a digit. The network can output the finished digit or the direction

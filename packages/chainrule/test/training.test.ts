@@ -105,6 +105,22 @@ describe("the transformer", () => {
     expect(after).toEqual(before);
   });
 
+  test("a muted head has no say, and muting all leaves only the output's bias", () => {
+    const model = new Transformer(config, new Random(3));
+    const { attention } = model.blocks[0]!;
+    const x = new Random(4).normalTensor([1, 5, 16]);
+    const all = attention.forward(x);
+    const share = (muted: number[]): Tensor => {
+      attention.muted = muted;
+      return attention.forward(x);
+    };
+    const [first, second] = [share([1]), share([0])];
+    const silence = share([0, 1]);
+    silence.data.forEach((v) => expect(v).toBe(0));
+    // The heads simply add up.
+    first.add(second).data.forEach((v, i) => expect(v).toBeCloseTo(all.data[i]!, 6));
+  });
+
   test("reading piece by piece with a memory gives the same scores as reading it all again", () => {
     const model = new Transformer({ ...config, layers: 2 }, new Random(3));
     const ids = Int32Array.of(4, 0, 2, 2, 1, 3, 0, 4);

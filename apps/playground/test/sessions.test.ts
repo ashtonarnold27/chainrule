@@ -5,6 +5,7 @@ import { centre } from "../src/labs/digits/data.ts";
 import { DigitsSession } from "../src/labs/digits/session.ts";
 import { DATASETS, sample } from "../src/labs/shapes/datasets.ts";
 import { AREA, HandwritingSession, SHEET } from "../src/labs/handwriting/session.ts";
+import { clean, LookupSession, repeatingRow } from "../src/labs/lookup/session.ts";
 import { ShapesSession, type ShapesConfig } from "../src/labs/shapes/session.ts";
 import { milestones, TextSession, type Piece } from "../src/labs/text/session.ts";
 import { compact, percent, ticks } from "../src/ui/format.ts";
@@ -128,6 +129,42 @@ describe("handwriting", () => {
   test("an empty wish is fine", () => {
     session.tell({ digits: [], noise: 1, steps: 4, guidance: 2 });
     expect(session.frame().stages).toHaveLength(0);
+  });
+});
+
+describe("lookup", () => {
+  test("rows repeat with their own period", () => {
+    const rng = new Random(1);
+    const periods = Array.from({ length: 40 }, () => {
+      const { tokens, period } = repeatingRow(rng, 26, 33);
+      tokens.slice(period).forEach((t, i) => expect(t).toBe(tokens[i]));
+      return period;
+    });
+    expect([Math.min(...periods), Math.max(...periods)]).toEqual([6, 20]);
+  });
+
+  test("learns to look things up, and cannot without one head of the first layer", async () => {
+    const session = new LookupSession({ layers: 2, seed: 4 });
+    const look = (removed: { layer: number; head: number }[]) => {
+      session.tell({ text: "GOLDFISHGOLDFI", removed });
+      return session.frame();
+    };
+    expect(look([]).right).toBeLessThan(0.15);
+    for (let i = 0; i < 450; i++) await session.step();
+    const whole = look([]);
+    expect(whole.right).toBeGreaterThan(0.7);
+    expect(whole.guesses.slice(8).map((g) => g.letter).join("")).toBe("OLDFIS");
+    expect(whole.jobs[1]!.every((head) => head.lookup > 0.35 && head.previous < 0.05)).toBe(true);
+    const damage = [0, 1, 2, 3].map((head) => look([{ layer: 0, head }]).surprise - whole.surprise);
+    expect(Math.max(...damage)).toBeGreaterThan(0.5);
+    // Looking without a head changes nothing about the network.
+    expect(look([])).toEqual(whole);
+  });
+
+  test("keeps only letters, and is fine with none", () => {
+    expect(clean("héllo, World 7")).toBe("HLLOWORLD");
+    const session = new LookupSession({ layers: 1, seed: 1 });
+    expect(session.frame().guesses).toEqual([]);
   });
 });
 

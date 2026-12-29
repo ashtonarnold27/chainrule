@@ -208,7 +208,8 @@ i.neg { background: var(--neg); }
 .heads { display: grid; gap: 12px; align-content: start; }
 .heads > div { display: grid; grid-template-columns: repeat(4, 84px); gap: 8px; }
 .heads p { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
-.heads button { padding: 4px; height: auto; }
+.heads button { padding: 4px; height: auto; display: grid; align-content: start; }
+.heads > button { place-content: center; }
 
 /* Lookup */
 .guessing { gap: 4px; }

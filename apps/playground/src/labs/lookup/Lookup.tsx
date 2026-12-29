@@ -69,6 +69,12 @@ export default function Lookup() {
   );
 }
 
+/** Which of the two jobs a head does, if it clearly does one. */
+function describe({ previous, lookup }: { previous: number; lookup: number }): string {
+  if (Math.max(previous, lookup) < 0.15) return "no clear job";
+  return lookup > previous ? `looks up ${percent(lookup)}` : `one back ${percent(previous)}`;
+}
+
 function Inside(props: {
   frame: LookupFrame | null;
   text: string;
@@ -129,7 +135,6 @@ function Inside(props: {
           <div key={l}>
             <p>Layer {l + 1}</p>
             {jobs.map((job, h) => {
-              const looksUp = job.lookup >= job.previous;
               return (
                 <button
                   // oxlint-disable-next-line react/no-array-index-key -- a head is its position
@@ -138,7 +143,7 @@ function Inside(props: {
                   aria-label={`Layer ${l + 1}, head ${h + 1}${isRemoved(l, h) ? ", removed" : ""}`} onClick={() => setChosen({ layer: l, head: h })}
                 >
                   {n > 0 && <Heatmap values={frame.attention[l]![h]!} size={n} gain={2} label={`Attention of head ${h + 1}`} />}
-                  <small>{isRemoved(l, h) ? "removed" : `${looksUp ? "looks up" : "one back"} ${percent(looksUp ? job.lookup : job.previous)}`}</small>
+                  <small>{isRemoved(l, h) ? "removed" : describe(job)}</small>
                 </button>
               );
             })}

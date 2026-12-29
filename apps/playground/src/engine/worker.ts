@@ -16,6 +16,7 @@ const labs: Record<string, (config: any, hire: Hire) => Session<any, any>> = {
 
 /** Threads that lend a hand, kept for the next network. With this one, there is one for every shard. */
 const helpers: Worker[] = [];
+let alone = typeof Worker === "undefined"; // Older versions of Safari have no workers inside workers.
 let ports: MessagePort[] = [];
 /** Ports of networks that were replaced. A step of theirs may still be waiting for answers. */
 let retired: MessagePort[] = [];
@@ -24,10 +25,11 @@ const dismiss = (): void => {
   retired = [];
 };
 const hire: Hire = (lab, spec) => {
-  const wanted = Math.min(SHARDS, navigator.hardwareConcurrency || 1) - 1;
-  // Older versions of Safari have no workers inside workers.
-  while (typeof Worker !== "undefined" && helpers.length < wanted) {
-    helpers.push(new Worker(new URL("./helper.ts", import.meta.url), { type: "module" }));
+  const wanted = alone ? 0 : Math.min(SHARDS, navigator.hardwareConcurrency || 1) - 1;
+  while (helpers.length < wanted) {
+    const helper = new Worker(new URL("./helper.ts", import.meta.url), { type: "module" });
+    helper.addEventListener("error", abandoned);
+    helpers.push(helper);
   }
   ports = helpers.map((helper) => {
     const { port1, port2 } = new MessageChannel();
@@ -36,6 +38,24 @@ const hire: Hire = (lab, spec) => {
   });
   return ports;
 };
+
+/** How the current network was asked for, and everything said to it before its first step. */
+let opened: { lab: string; config: unknown; told: unknown[] } | null = null;
+
+/** A helper that could not start never answers, so the first step never ends. Begin again without any. */
+function abandoned(): void {
+  if (alone || !opened) return;
+  alone = true;
+  for (const helper of helpers.splice(0)) helper.terminate();
+  retired.push(...ports.splice(0));
+  dismiss();
+  looping = stepping = false;
+  void guarded(() => {
+    session = labs[opened!.lab]!(opened!.config, hire);
+    for (const command of opened!.told) session.tell(command);
+    return loop();
+  });
+}
 
 let session: Session<any, any> | null = null;
 let id = 0;
@@ -134,6 +154,7 @@ self.addEventListener("message", ({ data }: MessageEvent<ToWorker>) =>
         retired.push(...ports);
         ports = [];
         if (!stepping) dismiss();
+        opened = { lab: data.lab, config: data.config, told: [] };
         session = labs[data.lab]!(data.config, hire);
         break;
       case "run":
@@ -145,6 +166,7 @@ self.addEventListener("message", ({ data }: MessageEvent<ToWorker>) =>
       case "step":
         return train();
       case "tell":
+        if (steps === 0) opened?.told.push(data.command);
         session?.tell(data.command);
         break;
       case "look":

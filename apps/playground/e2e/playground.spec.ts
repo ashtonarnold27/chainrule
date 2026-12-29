@@ -110,6 +110,17 @@ test("handwriting: it learns to write the number asked for", async ({ page }) =>
   await expect(page.getByText("In a single step")).toBeVisible();
 });
 
+test("training goes on alone when helper threads cannot start", async ({ page }) => {
+  await page.route(/worker-.*js/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace("helper-", "missing-") });
+  });
+  await page.goto("./#digits");
+  await page.getByRole("button", { name: "Train", exact: true }).click();
+  await expect(page.locator(".progress")).toHaveText(/^[1-9]\d+ steps/, { timeout: 20_000 });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("text: it writes, improves and shows its attention", async ({ page }) => {
   await page.goto("./#text");
   await page.getByRole("button", { name: "Train", exact: true }).click();

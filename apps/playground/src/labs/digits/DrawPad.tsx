@@ -1,0 +1,54 @@
+import { useEffect, useRef, type PointerEvent } from "react";
+import { usePalette } from "../../ui/palette.ts";
+import { Heatmap } from "../../ui/Canvas.tsx";
+import { centre } from "./data.ts";
+
+const SIDE = 224;
+
+/** Shows a 28 x 28 picture, and replaces it with whatever is drawn on top. */
+export function DrawPad(props: { picture: Float32Array; evidence: Float32Array | null; onDraw(picture: Float32Array): void }) {
+  const sketch = useRef<HTMLCanvasElement>(null);
+  const last = useRef<[number, number] | null>(null);
+  const { ink } = usePalette();
+  const { picture, onDraw } = props;
+
+  // A picture from elsewhere replaces the drawing.
+  const own = useRef<Float32Array | null>(null);
+  useEffect(() => {
+    if (picture === own.current) return;
+    sketch.current!.getContext("2d")!.clearRect(0, 0, SIDE, SIDE);
+  }, [picture]);
+
+  const draw = (e: PointerEvent<HTMLCanvasElement>): void => {
+    if (e.type === "pointerdown") {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      last.current = null;
+    } else if (e.buttons === 0) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const [x, y] = [((e.clientX - r.left) / r.width) * SIDE, ((e.clientY - r.top) / r.height) * SIDE];
+    const g = e.currentTarget.getContext("2d", { willReadFrequently: true })!;
+    g.strokeStyle = ink;
+    g.lineWidth = 19;
+    g.lineCap = g.lineJoin = "round";
+    g.beginPath();
+    g.moveTo(...(last.current ?? [x, y]));
+    g.lineTo(x, y);
+    g.stroke();
+    last.current = [x, y];
+    const { data } = g.getImageData(0, 0, SIDE, SIDE);
+    own.current = centre(Float32Array.from({ length: SIDE * SIDE }, (_, i) => data[i * 4 + 3]! / 255), SIDE);
+    onDraw(own.current);
+  };
+
+  return (
+    <div className="pad">
+      {/* While drawing, the strokes stay where they were put; the network sees them centred. */}
+      <Heatmap values={props.evidence ?? picture} size={28} ink={!props.evidence} label="What the network is looking at" />
+      <canvas
+        ref={sketch} width={SIDE} height={SIDE}
+        aria-label="Draw a digit here" role="img"
+        onPointerDown={draw} onPointerMove={draw}
+      />
+    </div>
+  );
+}

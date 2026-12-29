@@ -66,6 +66,24 @@ kept. That was not worth 4%. The profile's other suspect, one-at-a-time `exp` an
 Anyone can then run the project with Node alone. The risk is that the file and its source drift apart, so
 continuous integration rebuilds it with the same compiler version and compares.
 
+## The same shards on any number of threads
+
+The obvious way to use n cores is to cut the batch into n pieces. Then a laptop and a phone would train slightly
+different networks from the same seed, and a failing test on one could pass on the other. Always cutting into four
+costs a little on fewer cores, and makes results the same everywhere. The tests compare the weights bit for bit.
+
+Weights and gradients are sent as messages. Shared memory would avoid copying half a megabyte per step, but browsers
+allow it only on pages served with special headers, which GitHub Pages cannot send.
+
+*Price:* on a single core, four small shards take longer than one large batch: 219 ms instead of 204 for the benchmark's
+transformer.
+
+## The generative model predicts the picture
+
+Flow matching is usually taught with a network that outputs the direction. Turned into each other they are the same
+thing on paper. In a narrow network they are not: a direction contains all of the noise, which has no structure to
+compress. [The experiment](experiments.md) shows how much that matters.
+
 ## Colour means sign
 
 One scale is used for weights, activations, gradients and answers: warm above zero, cool below, the page's own

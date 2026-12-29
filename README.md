@@ -4,6 +4,8 @@ A machine learning library written from scratch, and a playground where you can 
 look inside them while they do. It all runs in the browser, with no server and no machine learning
 dependencies.
 
+**[Open the playground](https://ashtonarnold27.github.io/chainrule/)**
+
 ![A network learning to separate two spirals](docs/images/shapes.gif)
 
 Every tile above is one neuron, showing what it answers at each point of the square. Warm is positive, cool
@@ -16,11 +18,24 @@ it learns.
 | --- | --- |
 | **Shapes** | Reshape a network while it learns to separate spirals, moons, rings or points you draw yourself. |
 | **Digits** | Train a convolutional network to read, to about 95% within 20 seconds or so. Then draw a digit and follow it through the filters, or ask which ink decided. |
+| **Handwriting** | Ask for a number and watch it appear out of noise, written by a small generative model that you trained half a minute ago. |
 | **Text** | Watch a 107,000-weight GPT go from noise to something like Shakespeare, one character at a time, and see what each attention head looks at. Or paste your own text. |
 | **Optimizers** | Race gradient descent, momentum, RMSProp, Adam and Newton's method down the same hill. |
 | **Calculus** | Type a formula and step through the chain rule on its graph, down to exact second derivatives. |
 
+![Six digits appearing out of noise, each above the most similar real digit](docs/images/handwriting.gif)
+
+*After about a minute of training. The small digits are the most similar ones among the 8,000 it learned from.*
+
 ![The digits lab](docs/images/digits.jpg)
+
+## Experiments
+
+The library is also a place to ask questions. [docs/experiments.md](docs/experiments.md) has two, each run with
+several seeds and repeatable with one command: how a two-layer transformer learns to look things up while a one-layer
+one cannot, and why the handwriting model predicts the picture and not the direction towards it.
+
+![Two-layer transformers learn to look up what came next, one-layer transformers do not](docs/images/induction.svg)
 
 ## The library
 
@@ -42,8 +57,10 @@ for (let step = 0; step < 500; step++) {
 - **Tensors** with broadcasting, reductions, slicing and batched matrix products.
 - **Automatic differentiation to any order.** Every gradient rule is made of the same operations it
   differentiates, so `grad` of `grad` simply works. `hvp` and `hessian` are a few lines on top.
-- **Layers:** linear, convolution, pooling, layer norm, dropout, embedding, attention, and a whole GPT.
+- **Layers:** linear, convolution, pooling, layer norm, dropout, embedding, attention, a whole GPT, and a flow
+  matching model that generates pictures.
 - **Optimizers:** SGD with momentum or Nesterov, RMSProp, Adam and AdamW, with clipping and a schedule.
+- **Several cores.** A batch can be shared between threads, with the same result, bit for bit, on any number.
 - **Fast enough to be fun.** Heavy loops run in 10 KB of hand-vectorised WebAssembly, built from Rust.
 
 ## How do I know it is right?
@@ -53,8 +70,10 @@ for (let step = 0; step < 500; step++) {
 - A convolution, a complete transformer and every optimizer are compared with recorded results from
   **PyTorch 2.16**, and agree to nine digits.
 - Random tests hold the WebAssembly to plain loops **bit for bit** on matrices whose exact answer is known.
+- The generative model is compared with the exact formula for a bell curve, and text written with remembered
+  attention with text written without it.
 - What the playground says about its landscapes and datasets is tested as well, and every lab is driven in
-  Chromium, Firefox and WebKit.
+  Chromium, Firefox and WebKit, by mouse and by touch.
 
 ## Speed
 
@@ -67,6 +86,10 @@ Measured on a 4-core cloud machine with Node 22, on one thread. `npm run bench` 
 | Training step, 348,000-weight transformer, 1,024 tokens | 2,578 ms | 228 ms |
 
 The JavaScript side is the simple reference version, not a tuned one.
+
+Sharing that transformer step between threads takes it from 219 ms on one to 115 on two and 79 on four
+(`npm run bench:parallel`). Remembering past attention takes writing 64 characters from 186 ms to 31.
+In the playground the gain from threads is smaller, because the browser needs the processor too.
 
 ## Run it
 
@@ -87,8 +110,8 @@ npm run kernels    # rebuild the WebAssembly
 
 ## Limits
 
-This is for learning and for small models, not a replacement for PyTorch. It uses one processor thread and no
-graphics card. There is no batch norm or recurrent layer, and convolution kernels must be square.
+This is for learning and for small models, not a replacement for PyTorch. It uses the processor, up to four
+threads of it, and no graphics card. There is no batch norm or recurrent layer, and convolution kernels must be square.
 
 ## Credits
 

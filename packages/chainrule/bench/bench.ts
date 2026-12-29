@@ -62,7 +62,7 @@ for (const [name, step] of Object.entries(steps)) {
   console.log(`training step: ${name}   javascript ${ms(false)} ms   wasm ${ms(true)} ms`);
 }
 
-compare("writing 64 tokens", {
+compare("writing 64 characters", {
   "rereading everything": () => {
     const written = [1];
     noGrad(() => {

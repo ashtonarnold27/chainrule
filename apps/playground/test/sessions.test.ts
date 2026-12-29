@@ -6,6 +6,7 @@ import { DigitsSession } from "../src/labs/digits/session.ts";
 import { DATASETS, sample } from "../src/labs/shapes/datasets.ts";
 import { AREA, HandwritingSession, SHEET } from "../src/labs/handwriting/session.ts";
 import { clean, LookupSession, repeatingRow } from "../src/labs/lookup/session.ts";
+import { fromLink, START, toLink, type Settings } from "../src/labs/shapes/link.ts";
 import { ShapesSession, type ShapesConfig } from "../src/labs/shapes/session.ts";
 import { milestones, TextSession, type Piece } from "../src/labs/text/session.ts";
 import { compact, percent, ticks } from "../src/ui/format.ts";
@@ -18,6 +19,30 @@ test("a saved network carries on where it was", async () => {
   expect(copy.frame().history).toEqual(JSON.parse(
     JSON.stringify(trained.frame().history, (_, v) => (typeof v === "number" ? Number(v.toPrecision(4)) : v)),
   ));
+});
+
+describe("links", () => {
+  const read = (text: string): Settings => fromLink(new URLSearchParams(text));
+
+  test("the opening settings need no link", () => {
+    expect(toLink(START)).toBe("");
+    expect(read("")).toEqual(START);
+  });
+
+  test("a link brings back the settings it was made from", () => {
+    const settings: Settings = {
+      source: "drawn", noise: 0.1, hidden: [3, 8], activation: "relu", optimizer: "sgd", rate: 7,
+      drawn: { xy: Float32Array.of(-1, 0.25, 0, 1), label: Float32Array.of(1, 0) },
+    };
+    expect(read(toLink(settings))).toEqual(settings);
+  });
+
+  test.each([
+    "points=stars", "layers=9", "layers=1-2-3-4-5", "layers=", "noise=7", "noise=x", "rate=5", "activation=__proto__",
+    "at=500.0.1", "at=1.2", "at=",
+  ])("nonsense is ignored: %s", (text) => {
+    expect(read(text)).toEqual(START);
+  });
 });
 
 describe("shapes", () => {

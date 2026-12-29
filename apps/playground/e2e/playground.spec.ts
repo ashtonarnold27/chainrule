@@ -220,6 +220,22 @@ test("a trained network that cannot be fetched says so, and training still works
   await expect(page.locator(".progress")).toHaveText(/^[1-9]/);
 });
 
+test("a link opens the settings it was copied from", async ({ page }) => {
+  await page.goto("./#shapes");
+  await page.getByRole("radio", { name: "Moons" }).check();
+  await page.getByRole("button", { name: "Fewer layers" }).click();
+  await expect(page).toHaveURL(/#shapes\?points=moons&layers=8-8$/);
+  await page.goto("./#calculus?f=x%5E2+*+y");
+  await expect(page.getByLabel("f =")).toHaveValue("x^2 * y");
+  await page.goBack();
+  await expect(page.getByRole("radio", { name: "Moons" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Layer 2, neuron 8" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Layer 3, neuron 1" })).toHaveCount(0);
+  // The plain link in the menu starts afresh.
+  await page.getByRole("navigation").getByRole("link", { name: "Shapes" }).click();
+  await expect(page.getByRole("radio", { name: "Spirals" })).toBeChecked();
+});
+
 test("the theme can be switched, and is remembered", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("./#calculus");

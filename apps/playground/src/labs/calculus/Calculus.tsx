@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { linked, useLink } from "../../engine/link.ts";
 import { Slider } from "../../ui/Controls.tsx";
 import { compact, number } from "../../ui/format.ts";
 import { FormulaError, FUNCTIONS, parse, variables } from "./expression.ts";
@@ -14,8 +15,9 @@ const EXAMPLES: { title: string; formula: string; at: Record<string, number> }[]
 const [CW, RH, R] = [138, 112, 27];
 
 export default function Calculus() {
-  const [formula, setFormula] = useState(EXAMPLES[0]!.formula);
+  const [formula, setFormula] = useState(() => linked().get("f") ?? EXAMPLES[0]!.formula);
   const [at, setAt] = useState<Record<string, number>>(EXAMPLES[0]!.at);
+  useLink("calculus", formula === EXAMPLES[0]!.formula ? "" : new URLSearchParams({ f: formula }).toString());
   /** How many vertices the backward pass has reached. */
   const [done, setDone] = useState(1);
   const [playing, setPlaying] = useState(true);

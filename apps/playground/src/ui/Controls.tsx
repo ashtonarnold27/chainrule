@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { Lab } from "../engine/useLab.ts";
 import { count } from "./format.ts";
 
@@ -43,6 +43,25 @@ export function Slider(props: {
         id={id} type="range" min={props.min} max={props.max} step={props.step} value={props.value}
         onChange={(e) => props.onChange(Number(e.target.value))}
       />
+    </div>
+  );
+}
+
+/** Copies the address, which holds the settings of the lab. */
+export function CopyLink() {
+  const [said, setSaid] = useState("");
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      setSaid("Copied. Whoever opens it sees these settings.");
+    } catch {
+      setSaid("Your browser did not allow it. The address of this page is the link.");
+    }
+  };
+  return (
+    <div className="row">
+      <button type="button" onClick={copy}>Copy a link to this</button>
+      <span className="note" role="status">{said}</span>
     </div>
   );
 }

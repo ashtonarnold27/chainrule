@@ -12,14 +12,19 @@ const LABS: { id: string; title: string; Lab: ComponentType }[] = [
 ];
 
 const fromHash = (): string => {
-  const id = location.hash.slice(1);
+  const id = location.hash.slice(1).split("?")[0];
   return LABS.some((l) => l.id === id) ? id : LABS[0]!.id;
 };
 
 export function App() {
   const [id, setId] = useState(fromHash);
+  /** How often the address was changed from outside, by a link or by hand. Each time opens the lab afresh. */
+  const [visits, setVisits] = useState(0);
   useEffect(() => {
-    const follow = (): void => setId(fromHash());
+    const follow = (): void => {
+      setId(fromHash());
+      setVisits((n) => n + 1);
+    };
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
   }, []);
@@ -53,7 +58,7 @@ export function App() {
       </header>
       <main aria-label={`${title} lab`}>
         <Suspense fallback={<p className="waiting">Opening the lab…</p>}>
-          <Lab key={id} />
+          <Lab key={visits} />
         </Suspense>
       </main>
       <footer>

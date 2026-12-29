@@ -89,7 +89,7 @@ Nothing is computed in 8 bits: the numbers are widened again on loading, so this
 arithmetic.
 
 *Price:* a loaded network can be used but not trained on as if nothing had happened, because the optimizer's
-running averages are not stored. They would triple the file.
+running averages are not stored. They would take several times the space of the weights.
 
 ## The generative model predicts the picture
 

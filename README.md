@@ -25,6 +25,7 @@ it learns.
 | **Calculus** | Type a formula and step through the chain rule on its graph, down to exact second derivatives. |
 
 In a hurry? Digits, Handwriting, Text and Lookup have a button that skips to a network trained earlier.
+The address of the Shapes and Calculus labs holds what you set up there, so copying it shares it.
 
 ![Six digits appearing out of noise, each above the most similar real digit](docs/images/handwriting.gif)
 

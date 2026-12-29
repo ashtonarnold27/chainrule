@@ -70,6 +70,32 @@ test("digits: it learns to read, and reads handwriting", async ({ page }) => {
   await page.getByRole("button", { name: /read as/ }).first().click();
 });
 
+test("digits: a stroke survives the page falling behind the pen", async ({ page }) => {
+  await page.goto("./#digits");
+  const rows = await page.getByRole("img", { name: "Draw a digit here" }).evaluate(async (canvas: HTMLCanvasElement) => {
+    const { x, y } = canvas.getBoundingClientRect();
+    const pen = (type: string, down: number) =>
+      canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, buttons: 1, clientX: x + 70, clientY: y + down }));
+    canvas.setPointerCapture = () => {}; // Made-up pointers cannot be captured.
+    // Messages let the next move in between a render and its effects.
+    const channel = new MessageChannel();
+    channel.port1.start();
+    pen("pointerdown", 40);
+    for (let down = 45; down <= 190; down += 5) {
+      pen("pointermove", down);
+      await new Promise((resolve) => {
+        channel.port1.addEventListener("message", resolve, { once: true });
+        channel.port2.postMessage(null);
+      });
+    }
+    pen("pointerup", 190);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const { data, width, height } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+    return Array.from({ length: height }, (_, row) => row).filter((row) => data[(row * width + Math.round((70 / 236) * width)) * 4 + 3]! > 128).length;
+  });
+  expect(rows).toBeGreaterThan(140);
+});
+
 test("text: it writes, improves and shows its attention", async ({ page }) => {
   await page.goto("./#text");
   await page.getByRole("button", { name: "Train", exact: true }).click();

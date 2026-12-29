@@ -14,10 +14,11 @@ export function DrawPad(props: { picture: Float32Array; evidence: Float32Array |
   const { ink } = usePalette();
   const { picture, onDraw } = props;
 
-  // A picture from elsewhere replaces the drawing.
-  const own = useRef<Float32Array | null>(null);
+  // A picture from elsewhere replaces the drawing. The pad's own pictures come back late, when the
+  // pen may have moved on, so all of them have to be told apart, not only the last.
+  const own = useRef(new WeakSet<Float32Array>());
   useEffect(() => {
-    if (picture === own.current) return;
+    if (own.current.has(picture)) return;
     sketch.current!.getContext("2d")!.clearRect(0, 0, SIDE, SIDE);
   }, [picture]);
 
@@ -35,12 +36,14 @@ export function DrawPad(props: { picture: Float32Array; evidence: Float32Array |
     g.lineCap = g.lineJoin = "round";
     g.beginPath();
     g.moveTo(...(last.current ?? [x, y]));
-    g.lineTo(x, y);
+    // Safari paints nothing for a line without length, and a tap should leave a dot.
+    g.lineTo(x + 0.01, y);
     g.stroke();
     last.current = [x, y];
     const { data } = g.getImageData(0, 0, SIDE, SIDE);
-    own.current = centre(Float32Array.from({ length: SIDE * SIDE }, (_, i) => data[i * 4 + 3]! / 255), SIDE);
-    onDraw(own.current);
+    const drawn = centre(Float32Array.from({ length: SIDE * SIDE }, (_, i) => data[i * 4 + 3]! / 255), SIDE);
+    own.current.add(drawn);
+    onDraw(drawn);
   };
   const lift = (): void => {
     last.current = null;

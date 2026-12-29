@@ -1,0 +1,12 @@
+{
+  "plugins": ["typescript", "unicorn", "react", "oxc", "import"],
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "warn" },
+  "rules": {
+    "unicorn/no-new-array": "off",
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": "off",
+    "no-await-in-loop": "off",
+    "no-shadow": "off"
+  },
+  "ignorePatterns": ["**/*.generated.ts", "**/dist"]
+}

@@ -50,12 +50,20 @@ test("digits: it learns to read, and reads handwriting", async ({ page }) => {
   await page.getByRole("button", { name: "Train", exact: true }).click();
   await expect.poll(() => percentOf(page, "Right on 1,000 unseen digits"), { timeout: 50_000 }).toBeGreaterThan(88);
   // A one: a single stroke, drawn off-centre.
-  const pad = (await page.getByRole("img", { name: "Draw a digit here" }).boundingBox())!;
   await page.getByRole("button", { name: "Clear" }).click();
+  const pad = (await page.getByRole("img", { name: "Draw a digit here" }).boundingBox())!;
   await page.mouse.move(pad.x + 70, pad.y + 40);
   await page.mouse.down();
   await page.mouse.move(pad.x + 66, pad.y + 190, { steps: 12 });
   await page.mouse.up();
+  // The network gets the stroke 20 pixels tall, whatever size it was drawn.
+  const inked = () => page.getByRole("img", { name: "What the network is looking at" }).evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext("2d")!.getImageData(0, 0, 28, 28);
+    const background = data[0]!;
+    return Array.from({ length: 28 }, (_, y) => y).filter((y) =>
+      Array.from({ length: 28 }, (_, x) => Math.abs(data[(y * 28 + x) * 4]! - background) > 100).some(Boolean)).length;
+  });
+  await expect.poll(inked).toBeGreaterThanOrEqual(19);
   await expect(page.locator(".guesses .best b")).toHaveText("1");
   await page.getByLabel("Show which ink decides").check();
   await expect(page.getByText("What counts for and against a 1")).toBeVisible();

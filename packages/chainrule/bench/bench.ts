@@ -1,6 +1,6 @@
 // How fast is a training step? Run with `npm run bench`.
 import {
-  Activation, Adam, Conv2d, crossEntropy, Flatten, Linear, matmul, MaxPool2d, Random, Sequential, Transformer, useWasm,
+  Activation, Adam, Conv2d, crossEntropy, Flatten, Linear, matmul, MaxPool2d, noGrad, Random, Sequential, Transformer, useWasm,
 } from "../src/index.ts";
 
 /** Median milliseconds per call, after a warm-up. */
@@ -51,6 +51,9 @@ const steps: Record<string, () => void> = {
     gptAdam.step();
   },
 };
+const compare = (what: string, fns: Record<string, () => void>): void =>
+  console.log(`${what}   ${Object.entries(fns).map(([name, fn]) => `${name} ${time(fn).toFixed(1)} ms`).join("   ")}`);
+
 for (const [name, step] of Object.entries(steps)) {
   const ms = (wasm: boolean): string => {
     useWasm(wasm);
@@ -58,3 +61,16 @@ for (const [name, step] of Object.entries(steps)) {
   };
   console.log(`training step: ${name}   javascript ${ms(false)} ms   wasm ${ms(true)} ms`);
 }
+
+compare("writing 64 tokens", {
+  "rereading everything": () => {
+    const written = [1];
+    noGrad(() => {
+      while (written.length < 65) {
+        const scores = gpt.logits(Int32Array.from(written), 1).slice(1, written.length - 1, written.length);
+        written.push(rng.choice(scores.softmax().data));
+      }
+    });
+  },
+  "with a memory": () => void [...gpt.generate([1], 64, rng, 1)],
+});

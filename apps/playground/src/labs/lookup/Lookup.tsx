@@ -95,7 +95,6 @@ function Inside(props: {
   const layer = Math.min(chosen.layer, (frame?.jobs.length ?? 2) - 1);
   const weights = frame?.attention[layer]?.[chosen.head];
   const row = weights && position >= 0 ? weights.subarray(position * n, (position + 1) * n) : null;
-  const top = row ? Math.max(...row, 1e-6) : 1;
   const isRemoved = (l: number, h: number): boolean => removed.some((r) => r.layer === l && r.head === h);
   const gone = isRemoved(layer, chosen.head);
   const guess = frame?.guesses[position];
@@ -114,7 +113,7 @@ function Inside(props: {
                 // oxlint-disable-next-line react/no-array-index-key -- letters are told apart by position
                 key={i} type="button" aria-label={`Position ${i + 1}, ${c}, expects ${letter}`}
                 className={i === position ? "here" : i > position ? "later" : ""}
-                style={{ background: row && i <= position ? shadeCss(ramp, (row[i]! / top) * 0.75) : undefined }}
+                style={{ background: row && i <= position ? shadeCss(ramp, Math.sqrt(row[i]!) * 0.75) : undefined }}
                 onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)}
               >
                 {c}

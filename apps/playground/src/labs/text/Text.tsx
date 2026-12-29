@@ -132,7 +132,6 @@ function Attention({ frame, prompt, onPrompt }: { frame: TextFrame | null; promp
   const position = Math.min(at ?? length - 1, length - 1);
   const weights = frame?.attention[head.layer]?.[head.head];
   const row = weights && position >= 0 ? weights.subarray(position * length, (position + 1) * length) : null;
-  const top = row ? Math.max(...row) : 1;
   const visible = (c: string): string => (c === " " ? "space" : c === "\n" ? "new line" : c);
 
   return (
@@ -146,7 +145,7 @@ function Attention({ frame, prompt, onPrompt }: { frame: TextFrame | null; promp
               // oxlint-disable-next-line react/no-array-index-key -- letters are told apart by position
               key={i} type="button" aria-label={`Position ${i + 1}, ${visible(c)}`}
               className={i === position ? "here" : i > position ? "later" : ""}
-              style={{ background: row && i <= position ? shadeCss(ramp, (row[i]! / top) * 0.75) : undefined }}
+              style={{ background: row && i <= position ? shadeCss(ramp, Math.sqrt(row[i]!) * 0.75) : undefined }}
               onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)}
             >
               {c === " " ? "\u00A0" : c}

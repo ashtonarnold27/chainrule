@@ -64,8 +64,8 @@ export function App() {
       </main>
       <footer>
         <p>
-          Everything here runs on your own computer, with a machine learning library written from scratch. No
-          server, no dependencies.
+          Everything here runs on your own computer, with a machine learning library written from scratch.
+          Nothing you draw or type is sent anywhere.
         </p>
         <a href="https://github.com/ashtonarnold27/chainrule">Read the source</a>
       </footer>

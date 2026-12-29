@@ -13,6 +13,8 @@ export interface Settings {
   /** An index into RATES. */
   rate: number;
   drawn: Points;
+  /** Which random weights to start from. Some are luckier than others. */
+  seed: number;
 }
 
 export const RATES = [0.0003, 0.001, 0.003, 0.01, 0.02, 0.03, 0.1, 0.3, 1];
@@ -22,6 +24,7 @@ export const MOST_NEURONS = 8;
 const MOST_POINTS = 200;
 
 export const START: Settings = {
+  seed: 4,
   source: "spirals",
   noise: 0.02,
   hidden: [8, 8, 6],
@@ -61,6 +64,7 @@ export function toLink(s: Settings): string {
   if (s.activation !== START.activation) out.set("activation", s.activation);
   if (s.optimizer !== START.optimizer) out.set("optimizer", s.optimizer);
   if (s.rate !== START.rate) out.set("rate", String(RATES[s.rate]));
+  if (s.seed !== START.seed) out.set("seed", String(s.seed));
   return out.toString();
 }
 
@@ -70,6 +74,7 @@ export function fromLink(link: URLSearchParams): Settings {
     options.find((o) => o === link.get(name)) ?? otherwise;
   const noise = Number(link.get("noise") ?? NaN);
   const layers = link.get("layers") ?? "";
+  const seed = Number(link.get("seed"));
   const rate = RATES.indexOf(Number(link.get("rate")));
   return {
     source: pick("points", SOURCES, START.source),
@@ -79,6 +84,7 @@ export function fromLink(link: URLSearchParams): Settings {
     activation: pick("activation", ACTIVATIONS, START.activation),
     optimizer: pick("optimizer", OPTIMIZERS, START.optimizer),
     rate: rate < 0 ? START.rate : rate,
+    seed: Number.isInteger(seed) && seed > 0 && seed < 1e6 ? seed : START.seed,
     drawn: decode(link.get("at") ?? "") ?? START.drawn,
   };
 }

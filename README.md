@@ -96,7 +96,18 @@ Measured on a 4-core cloud machine with Node 22, on one thread. `npm run bench` 
 | Training step, digit network, 64 images | 131 ms | 35 ms |
 | Training step, 348,000-weight transformer, 1,024 tokens | 2,578 ms | 228 ms |
 
-The JavaScript side is the simple reference version, not a tuned one.
+The JavaScript side is the simple reference version, not a tuned one. So here is the same machine and one thread with
+other people's libraries (scripts in [bench/compare](packages/chainrule/bench/compare)):
+
+| | TensorFlow.js 4.22, WebAssembly | Chainrule | PyTorch 2.16, native |
+| --- | ---: | ---: | ---: |
+| 256 x 256 matrix product | 3.1 GFLOP/s | 30 GFLOP/s | 174 GFLOP/s |
+| Training step, two dense layers | 15.7 ms | 4.0 ms | 1.1 ms |
+| Training step, digit network | cannot train convolutions | 34 ms | 6.7 ms |
+| Training step, the transformer above | not tried | 211 ms | 40 ms |
+
+PyTorch is about five times faster. It runs outside the browser, where this processor offers vectors four times as wide as
+WebAssembly has. TensorFlow.js was measured in Node, and on a graphics card it is a different story.
 
 Sharing that transformer step between threads takes it from 219 ms on one to 115 on two and 79 on four
 (`npm run bench:parallel`). Remembering past attention takes writing 64 characters from 186 ms to 31.

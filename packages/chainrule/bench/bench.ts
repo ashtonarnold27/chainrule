@@ -35,11 +35,20 @@ const images = rng.normalTensor([64, 28, 28, 1]);
 const digits = Array.from({ length: 64 }, () => rng.int(10));
 const cnnAdam = new Adam(cnn.parameters(), { lr: 1e-3 });
 
+const dense = new Sequential(new Linear(784, 256, rng), new Activation("relu"), new Linear(256, 10, rng));
+const flat = rng.normalTensor([64, 784]);
+const denseAdam = new Adam(dense.parameters(), { lr: 1e-3 });
+
 const gpt = new Transformer({ vocabulary: 65, context: 64, width: 96, heads: 4, layers: 3 }, rng);
 const ids = Int32Array.from({ length: 16 * 64 }, () => rng.int(65));
 const gptAdam = new Adam(gpt.parameters(), { lr: 1e-3 });
 
 const steps: Record<string, () => void> = {
+  "two dense layers, 64 images": () => {
+    denseAdam.zeroGrad();
+    crossEntropy(dense.forward(flat), digits).backward();
+    denseAdam.step();
+  },
   "digit network, 64 images": () => {
     cnnAdam.zeroGrad();
     crossEntropy(cnn.forward(images), digits).backward();

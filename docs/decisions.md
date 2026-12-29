@@ -32,14 +32,17 @@ work n³, so it hardly shows. Below about 2,000 multiplications the plain loop r
 
 A graphics card wins on large models. These are small, with hundreds of short operations per step, and a good
 part of the gain would go into starting them and reading back results for every frame. WebAssembly SIMD works in
-every current browser, gives the same numbers everywhere, and can be tested without a graphics card.
+every current browser, multiplies matrices to the same last digit on every processor, and can be tested without a graphics card.
 
 *Price:* a ceiling on size. A few hundred thousand weights is comfortable, millions are not.
 
 ## No fused multiply-add
 
 Relaxed SIMD could nearly double the matrix kernel's peak speed, but it lets each processor round differently.
-Then the same seed would train a different network on another machine, and tests could only compare roughly.
+Then the same seed would train a different network on another processor, and tests could only compare roughly.
+
+One gap is left: `Math.exp` and its relatives may differ in the last digit between browsers, so the same seed is only sure
+to repeat itself in the same browser.
 
 ## Channels last
 
@@ -70,7 +73,7 @@ continuous integration rebuilds it with the same compiler version and compares.
 
 The obvious way to use n cores is to cut the batch into n pieces. Then a laptop and a phone would train slightly
 different networks from the same seed, and a failing test on one could pass on the other. Always cutting into four
-costs a little on fewer cores, and makes results the same everywhere. The tests compare the weights bit for bit.
+costs a little on fewer cores, and makes the result independent of the number of cores. The tests compare the weights bit for bit.
 
 Weights and gradients are sent as messages. Shared memory would avoid copying half a megabyte per step, but browsers
 allow it only on pages served with special headers, which GitHub Pages cannot send.

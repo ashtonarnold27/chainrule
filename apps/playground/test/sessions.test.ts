@@ -74,14 +74,14 @@ describe("links", () => {
 
   test("a link brings back the settings it was made from", () => {
     const settings: Settings = {
-      source: "drawn", noise: 0.1, hidden: [3, 8], activation: "relu", optimizer: "sgd", rate: 7,
+      source: "drawn", noise: 0.1, hidden: [3, 8], activation: "relu", optimizer: "sgd", rate: 7, seed: 12,
       drawn: { xy: Float32Array.of(-1, 0.25, 0, 1), label: Float32Array.of(1, 0) },
     };
     expect(read(toLink(settings))).toEqual(settings);
   });
 
   test.each([
-    "points=stars", "layers=9", "layers=1-2-3-4-5", "layers=", "noise=7", "noise=x", "rate=5", "activation=__proto__",
+    "points=stars", "layers=9", "layers=1-2-3-4-5", "layers=", "noise=7", "noise=x", "seed=-1", "seed=1.5", "rate=5", "activation=__proto__",
     "at=500.0.1", "at=1.2", "at=",
   ])("nonsense is ignored: %s", (text) => {
     expect(read(text)).toEqual(START);
@@ -92,7 +92,7 @@ describe("shapes", () => {
   const config = (more: Partial<ShapesConfig>): ShapesConfig => {
     const rng = new Random(11);
     return {
-      hidden: [8, 8, 6], activation: "tanh", optimizer: "adam", lr: 0.02, seed: 3,
+      hidden: [8, 8, 6], activation: "tanh", optimizer: "adam", lr: 0.02, seed: START.seed,
       train: sample("spirals", 260, 0.02, rng), test: sample("spirals", 200, 0.02, rng), ...more,
     };
   };

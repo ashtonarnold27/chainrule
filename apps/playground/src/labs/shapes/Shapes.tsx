@@ -20,7 +20,8 @@ export default function Shapes() {
   const [optimizer, setOptimizer] = useState(opening.optimizer);
   const [rate, setRate] = useState(opening.rate);
   const [drawn, setDrawn] = useState(opening.drawn);
-  useLink("shapes", toLink({ source, noise, hidden, activation, optimizer, rate, drawn }));
+  const [seed, setSeed] = useState(opening.seed);
+  useLink("shapes", toLink({ source, noise, hidden, activation, optimizer, rate, drawn, seed }));
   const [spot, setSpot] = useState<Spot | null>(null);
   const [heldOut, setHeldOut] = useState(false);
 
@@ -32,8 +33,8 @@ export default function Shapes() {
   // The learning rate is left out on purpose: it changes a running network instead of restarting it.
   const [firstRate] = useState(RATES[rate]!);
   const config = useMemo<ShapesConfig>(
-    () => ({ ...points, hidden, activation, optimizer, lr: firstRate, seed: 3 }),
-    [points, hidden, activation, optimizer, firstRate],
+    () => ({ ...points, hidden, activation, optimizer, lr: firstRate, seed }),
+    [points, hidden, activation, optimizer, firstRate, seed],
   );
   const lab = useLab<ShapesFrame, ShapesCommand, ShapesConfig>("shapes", config, true);
   const { tell } = lab;
@@ -62,7 +63,8 @@ export default function Shapes() {
       </div>
 
       <div className="bar">
-        <Transport lab={{ ...lab, reset: () => { lab.reset(); brief(); } }} />
+        {/* Other random weights each time, because a network can start unlucky and get stuck. */}
+        <Transport lab={{ ...lab, reset: () => setSeed(seed + 1) }} />
         <Choice
           label="Points"
           value={source}

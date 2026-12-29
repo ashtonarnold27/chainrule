@@ -46,7 +46,7 @@ function loop(): void {
     while (performance.now() - began < SLICE) {
       if (steps - origin.steps >= ((performance.now() - origin.time) / 1000) * pace) break;
       train();
-      if (steps >= (session!.limit ?? Infinity)) {
+      if (finished()) {
         running = false;
         break;
       }
@@ -62,6 +62,8 @@ function train(): void {
   session!.step();
   steps++;
 }
+
+const finished = (): boolean => steps >= (session?.limit ?? Infinity);
 
 function rate(): number {
   const [first, last] = [recent[0]!, recent.at(-1)!];
@@ -103,7 +105,7 @@ self.addEventListener("message", ({ data }: MessageEvent<ToWorker>) =>
         break;
       case "look":
         // The page asks for each frame when it is ready to draw, so frames never queue up.
-        if (session) post({ type: "frame", id, frame: session.frame(), steps, rate: rate(), running });
+        if (session) post({ type: "frame", id, frame: session.frame(), steps, rate: rate(), finished: finished() });
         break;
     }
   }),

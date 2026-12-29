@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { usePalette } from "../../ui/palette.ts";
 import { Heatmap } from "../../ui/Canvas.tsx";
 import { centre } from "./data.ts";
@@ -9,6 +9,7 @@ const SIDE = 224;
 export function DrawPad(props: { picture: Float32Array; evidence: Float32Array | null; onDraw(picture: Float32Array): void }) {
   const sketch = useRef<HTMLCanvasElement>(null);
   const last = useRef<[number, number] | null>(null);
+  const [drawing, setDrawing] = useState(false);
   const { ink } = usePalette();
   const { picture, onDraw } = props;
 
@@ -23,6 +24,7 @@ export function DrawPad(props: { picture: Float32Array; evidence: Float32Array |
     if (e.type === "pointerdown") {
       e.currentTarget.setPointerCapture(e.pointerId);
       last.current = null;
+      setDrawing(true);
     } else if (e.buttons === 0) return;
     const r = e.currentTarget.getBoundingClientRect();
     const [x, y] = [((e.clientX - r.left) / r.width) * SIDE, ((e.clientY - r.top) / r.height) * SIDE];
@@ -41,13 +43,14 @@ export function DrawPad(props: { picture: Float32Array; evidence: Float32Array |
   };
 
   return (
-    <div className="pad">
-      {/* While drawing, the strokes stay where they were put; the network sees them centred. */}
+    <div className={`pad ${drawing ? "drawing" : ""}`}>
+      {/* While drawing, the strokes stay where they are put. On release, they give way to the centred
+          and shrunk picture that the network gets. */}
       <Heatmap values={props.evidence ?? picture} size={28} ink={!props.evidence} label="What the network is looking at" />
       <canvas
         ref={sketch} width={SIDE} height={SIDE}
         aria-label="Draw a digit here" role="img"
-        onPointerDown={draw} onPointerMove={draw}
+        onPointerDown={draw} onPointerMove={draw} onPointerUp={() => setDrawing(false)} onPointerCancel={() => setDrawing(false)}
       />
     </div>
   );

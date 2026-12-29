@@ -39,6 +39,20 @@ export const CONTEXT = 48;
 const BATCH = 12;
 const PIECE = 160;
 
+/**
+ * Of all pieces, latest first, the latest and then ones about half as far along each time. Six of
+ * them reach from the first scribbles to now.
+ */
+export function milestones(pieces: readonly Piece[]): Piece[] {
+  const kept = pieces.slice(0, 1);
+  for (const [i, piece] of pieces.entries()) {
+    if (i === 0) continue;
+    if (piece.from <= kept.at(-1)!.from * 0.55 || i === pieces.length - 1) kept.push(piece);
+    else if (i < pieces.length - 1 && pieces[i + 1]!.from < kept.at(-1)!.from * 0.4) kept.push(piece);
+  }
+  return kept;
+}
+
 export class TextSession implements Session<TextFrame, TextCommand> {
   readonly limit = 4000;
   readonly #characters: string[];
@@ -143,7 +157,7 @@ export class TextSession implements Session<TextFrame, TextCommand> {
 
   #write(count: number): void {
     if (this.#writing.text.length >= PIECE) {
-      this.#earlier = [this.#writing, ...this.#earlier].slice(0, 6);
+      this.#earlier = milestones([this.#writing, ...this.#earlier]);
       this.#writing = { from: this.#steps, to: this.#steps, text: "" };
     }
     // A newline is what starts a line in the training text, so it makes a neutral beginning.

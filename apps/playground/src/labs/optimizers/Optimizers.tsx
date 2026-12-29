@@ -36,8 +36,6 @@ export default function Optimizers() {
     return () => clearInterval(timer);
   }, [race, running]);
 
-  const [steep, flat] = bend.bends;
-  const ratio = Math.abs(steep) > Math.abs(flat) ? steep / flat : flat / steep;
   return (
     <div className="lab">
       <div className="intro">
@@ -73,12 +71,8 @@ export default function Optimizers() {
             <div>
               <h2>At the start</h2>
               <p>
-                Slope ({number(bend.slope[0])}, {number(bend.slope[1])}). The ground bends by {compact(steep)} in its
-                steepest direction and {compact(flat)} at right angles to it
-                {steep * flat < 0
-                  ? ", up one way and down the other: a saddle."
-                  : Number.isFinite(ratio) && ratio > 1.5 ? `, a ratio of ${compact(ratio)}. The higher this is, the harder it is for plain descent.` : "."}
-              </p>
+                Slope ({number(bend.slope[0])}, {number(bend.slope[1])}). {describeBend(...bend.bends)}
+            </p>
             </div>
           </div>
         </div>
@@ -99,6 +93,18 @@ export default function Optimizers() {
       </section>
     </div>
   );
+}
+
+/** Puts the two curvatures into words. `most` is the larger one, with its sign. */
+function describeBend(most: number, least: number): string {
+  if (most > 0 && least < 0) {
+    return `The ground curves up one way (${compact(most)}) and down the other (${compact(least)}), like a saddle.`;
+  }
+  if (most <= 0) return `The ground curves down every way (${compact(most)} and ${compact(least)}), like the top of a hill.`;
+  const ratio = most / least;
+  return `The ground curves up every way, by ${compact(most)} at most and ${compact(least)} at least. ${
+    ratio > 1.5 ? `That is a ratio of ${compact(ratio)}. The higher it is, the harder for plain descent.` : "It is nearly round, which is easy for everyone."
+  }`;
 }
 
 function Map(props: { surface: Surface; race: Race; steps: number; only: RacerId | null; onStart(p: [number, number]): void }) {

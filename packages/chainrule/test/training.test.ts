@@ -162,3 +162,16 @@ describe("the parts around training", () => {
     expect(grad(model.forward(x).sum(), [x])[0]!.data).toEqual(model.weight.data);
   });
 });
+
+test("the example in the README learns exclusive or", () => {
+  const rng = new Random(1);
+  const model = new Sequential(new Linear(2, 16, rng), new Activation("tanh"), new Linear(16, 2, rng));
+  const optimizer = new Adam(model.parameters(), { lr: 0.01 });
+  const x = tensor([[0, 0], [0, 1], [1, 0], [1, 1]]);
+  for (let step = 0; step < 500; step++) {
+    optimizer.zeroGrad();
+    crossEntropy(model.forward(x), [0, 1, 1, 0]).backward();
+    optimizer.step();
+  }
+  expect([...argmax(model.forward(x))]).toEqual([0, 1, 1, 0]);
+});

@@ -63,9 +63,9 @@ export default function Text() {
             <i aria-hidden="true" />
           </p>
         </div>
-        <ol>
-          {frame?.earlier.map((e, i) => (
-            <li key={`${e.from}-${e.text.slice(0, 12)}`} style={{ opacity: 1 - i * 0.12 }}>
+        <ol aria-label="Earlier attempts, oldest first" tabIndex={0}>
+          {frame?.earlier.toReversed().map((e) => (
+            <li key={`${e.from}-${e.text.slice(0, 12)}`}>
               <span>{e.from === e.to ? `Step ${count(e.from)}` : `Steps ${count(e.from)}–${count(e.to)}`}</span>
               <p>{e.text}</p>
             </li>

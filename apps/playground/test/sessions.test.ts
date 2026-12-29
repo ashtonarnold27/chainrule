@@ -5,7 +5,7 @@ import { centre } from "../src/labs/digits/data.ts";
 import { DigitsSession } from "../src/labs/digits/session.ts";
 import { DATASETS, sample } from "../src/labs/shapes/datasets.ts";
 import { ShapesSession, type ShapesConfig } from "../src/labs/shapes/session.ts";
-import { TextSession } from "../src/labs/text/session.ts";
+import { milestones, TextSession, type Piece } from "../src/labs/text/session.ts";
 import { compact, percent, ticks } from "../src/ui/format.ts";
 
 describe("shapes", () => {
@@ -105,6 +105,17 @@ describe("text", () => {
     // Every row of attention shares out exactly one.
     const n = frame.prompt.length;
     expect(frame.attention[0]![0]!.slice(-n).reduce((a, b) => a + b)).toBeCloseTo(1, 5);
+  });
+
+  test("earlier pieces reach back to the first one, however long it runs", () => {
+    let pieces: Piece[] = [];
+    for (let from = 0; from < 4000; from += 40) {
+      pieces = milestones([{ from, to: from + 39, text: "" }, ...pieces]);
+      expect(pieces[0]!.from).toBe(from);
+      expect(pieces.at(-1)!.from).toBe(0);
+      expect(pieces.length).toBeLessThanOrEqual(10);
+    }
+    expect(pieces.length).toBeGreaterThan(4);
   });
 
   test("refuses a text that is too short", () => {

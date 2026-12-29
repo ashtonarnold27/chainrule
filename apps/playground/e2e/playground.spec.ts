@@ -89,7 +89,7 @@ test("text: it can be taught something else", async ({ page }) => {
 test("optimizers: the race runs, and starts where you click", async ({ page }) => {
   await page.goto("./#optimizers");
   await page.getByRole("radio", { name: "Saddle" }).check();
-  await expect(page.getByText("a saddle.")).toBeVisible();
+  await expect(page.getByText("like a saddle")).toBeVisible();
   await expect(page.locator(".progress")).toHaveText(/^[1-9]\d* steps/);
   const before = await page.locator(".ground").textContent();
   await page.locator(".map").click({ position: { x: 300, y: 60 } });

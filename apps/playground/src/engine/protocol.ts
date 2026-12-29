@@ -22,6 +22,10 @@ export type ToWorker =
   | { type: "tell"; command: unknown }
   | { type: "look" };
 
+/**
+ * `finished` says that the session reached its limit. A plain "is it running" would be ambiguous: a
+ * frame sent just before a click on Train would say no, and look as if training had stopped.
+ */
 export type FromWorker =
-  | { type: "frame"; id: number; frame: unknown; steps: number; rate: number; running: boolean }
+  | { type: "frame"; id: number; frame: unknown; steps: number; rate: number; finished: boolean }
   | { type: "failed"; id: number; message: string };

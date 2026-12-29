@@ -95,8 +95,7 @@ export function useLab<Frame, Command, Config>(
         return;
       }
       setView({ frame: message.frame as Frame, steps: message.steps, rate: message.rate });
-      if (t.running && !message.running) {
-        // It reached its limit by itself.
+      if (t.running && message.finished) {
         wanted.current = t.running = false;
         setRunning(false);
       }

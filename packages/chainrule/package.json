@@ -1,0 +1,9 @@
+{
+  "name": "chainrule",
+  "version": "0.1.0",
+  "description": "Tensors, automatic differentiation and neural networks, from scratch, with no dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": { ".": "./src/index.ts" }
+}

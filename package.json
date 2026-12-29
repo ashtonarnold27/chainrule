@@ -1,0 +1,29 @@
+{
+  "name": "chainrule-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/chainrule",
+    "apps/playground"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w playground",
+    "build": "npm run build -w playground",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p packages/chainrule && tsc --noEmit -p apps/playground",
+    "lint": "oxlint --deny-warnings packages apps scripts",
+    "bench": "node packages/chainrule/bench/bench.ts",
+    "kernels": "node scripts/build-kernels.mjs",
+    "e2e": "npm run e2e -w playground"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "fast-check": "^5.0.1",
+    "oxlint": "^1.100.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

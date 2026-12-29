@@ -1,7 +1,7 @@
 import { record } from "../autograd.ts";
 import { sizeOf, type Shape } from "../shape.ts";
 import { Tensor } from "../tensor.ts";
-import { allocate, assertShape, exp, mul, neg, sub } from "./arithmetic.ts";
+import { allocate, assertShape, exp, mul, neg, softplus, sub } from "./arithmetic.ts";
 import { matmul } from "./linalg.ts";
 import { mean, reshape, sum, take } from "./movement.ts";
 
@@ -60,6 +60,11 @@ export function crossEntropy(logits: Tensor, labels: ArrayLike<number>): Tensor 
     picked[i] = i * width + label;
   }
   return neg(mean(take(logSoftmax(logits), picked, [rows])));
+}
+
+/** Cross-entropy for a yes-or-no question. `targets` holds a 1 or 0 for each logit. */
+export function binaryCrossEntropy(logits: Tensor, targets: Tensor): Tensor {
+  return mean(sub(softplus(logits), mul(logits, targets)));
 }
 
 export function mse(prediction: Tensor, target: Tensor): Tensor {

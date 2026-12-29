@@ -151,6 +151,12 @@ export const sigmoid = (a: Tensor): Tensor =>
     for (let i = 0; i < y.length; i++) y[i] = 1 / (1 + Math.exp(-x[i]!));
   }, (g, y) => mul(g, mul(y(), sub(y().like(1), y()))));
 
+/** log(1 + e^x), a smooth relu, arranged so that large inputs do not overflow. */
+export const softplus = (a: Tensor): Tensor =>
+  unary("softplus", a, (x, y) => {
+    for (let i = 0; i < y.length; i++) y[i] = Math.max(x[i]!, 0) + Math.log1p(Math.exp(-Math.abs(x[i]!)));
+  }, (g) => mul(g, sigmoid(a)));
+
 export const relu = (a: Tensor): Tensor =>
   unary("relu", a, (x, y) => {
     for (let i = 0; i < y.length; i++) y[i] = x[i]! > 0 ? x[i]! : 0;
@@ -198,7 +204,7 @@ function geluSlope(a: Tensor): Tensor {
     const slope = add(mul(mul(a, a), 3 * GELU_A * GELU_B), GELU_A);
     const t = tanh(inner);
     const sech2 = sub(t.like(1), mul(t, t));
-    const bend = sub(mul(a, 3 * GELU_A * GELU_B), mul(mul(a, t), mul(slope, slope)));
+    const bend = sub(mul(mul(a, a), 3 * GELU_A * GELU_B), mul(mul(a, t), mul(slope, slope)));
     return mul(g, mul(sech2, add(slope, bend)));
   });
 }

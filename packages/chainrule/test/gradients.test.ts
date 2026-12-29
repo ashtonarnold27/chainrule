@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  concat, conv2d, crossEntropy, grad, hessian, hvp, matmul, max, maxPool2d, mse, noGrad, pad, Random,
+  binaryCrossEntropy, concat, conv2d, crossEntropy, grad, hessian, hvp, matmul, max, maxPool2d, mse, noGrad, pad, Random, softplus,
   take, takeRows, tensor, type Shape, type Tensor,
 } from "../src/index.ts";
 import { checkGradient, worstError } from "./check.ts";
@@ -37,6 +37,7 @@ const cases: Case[] = [
   ["cos", (a) => a!.cos(), () => [random(4)]],
   ["tanh", (a) => a!.tanh(), () => [random(4)]],
   ["sigmoid", (a) => a!.sigmoid(), () => [random(4)]],
+  ["softplus", (a) => softplus(a!), () => [random(4)]],
   ["gelu", (a) => a!.gelu(), () => [random(6)]],
   ["relu", (a) => a!.relu(), () => [spread(6)]],
   ["pow", (a) => a!.pow(3), () => [random(4)]],
@@ -62,6 +63,7 @@ const cases: Case[] = [
   ["softmax", (a) => a!.softmax(), () => [random(3, 4)]],
   ["logSoftmax", (a) => a!.logSoftmax(), () => [random(3, 4)]],
   ["crossEntropy", (a) => crossEntropy(a!, [2, 0, 1]), () => [random(3, 4)]],
+  ["binaryCrossEntropy", (a) => binaryCrossEntropy(a!, tensor([1, 0, 1], { dtype: "f64" })), () => [random(3)]],
   ["mse", (a, b) => mse(a!, b!), () => [random(3, 2), random(3, 2)]],
   ["conv2d", (x, w) => conv2d(x!, w!), () => [random(2, 5, 4, 2), random(3, 3, 2, 3)]],
   ["conv2d, padded and strided", (x, w) => conv2d(x!, w!, 2, 1), () => [random(2, 5, 6, 1), random(3, 3, 1, 2)]],
@@ -158,4 +160,9 @@ describe("the graph", () => {
     const bad: Shape = [2, 2];
     expect(() => take(random(4), Int32Array.of(0), bad)).toThrow(/do not fill/);
   });
+});
+
+test("losses stay finite for hopelessly wrong, overconfident answers", () => {
+  expect(crossEntropy(tensor([[1000, -1000]]), [1]).item()).toBe(2000);
+  expect(binaryCrossEntropy(tensor([1000]), tensor([0])).item()).toBe(1000);
 });

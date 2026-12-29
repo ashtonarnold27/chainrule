@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { Lab } from "../engine/useLab.ts";
 import { count } from "./format.ts";
 
@@ -33,20 +33,41 @@ export function Slider(props: {
   show?: string;
   onChange(value: number): void;
 }) {
+  const id = useId();
+  // A label around all three would name the output, which comes first, and not the slider.
   return (
-    <label className="slider">
-      <span>{props.label}</span>
-      <output>{props.show ?? props.value}</output>
+    <div className="slider">
+      <label htmlFor={id}>{props.label}</label>
+      <output htmlFor={id}>{props.show ?? props.value}</output>
       <input
-        type="range" min={props.min} max={props.max} step={props.step} value={props.value}
+        id={id} type="range" min={props.min} max={props.max} step={props.step} value={props.value}
         onChange={(e) => props.onChange(Number(e.target.value))}
       />
-    </label>
+    </div>
+  );
+}
+
+/** Copies the address, which holds the settings of the lab. */
+export function CopyLink() {
+  const [said, setSaid] = useState("");
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      setSaid("Copied. Whoever opens it sees these settings.");
+    } catch {
+      setSaid("Your browser did not allow it. The address of this page is the link.");
+    }
+  };
+  return (
+    <div className="row">
+      <button type="button" onClick={copy}>Copy a link to this</button>
+      <span className="note" role="status">{said}</span>
+    </div>
   );
 }
 
 /** Start, stop, one step, start over, and how far along it is. */
-export function Transport({ lab, limit }: { lab: Lab<any, any>; limit?: number }) {
+export function Transport({ lab, limit, onSkip }: { lab: Lab<any, any>; limit?: number; onSkip?(): void }) {
   const done = limit !== undefined && lab.steps >= limit;
   return (
     <div className="transport">
@@ -59,11 +80,16 @@ export function Transport({ lab, limit }: { lab: Lab<any, any>; limit?: number }
       <button type="button" disabled={!lab.frame} onClick={lab.reset}>
         Start over
       </button>
+      {onSkip && !done && (
+        <button type="button" disabled={!lab.frame} onClick={onSkip}>
+          Skip to trained
+        </button>
+      )}
       <p className="progress">
         <b>{count(lab.steps)}</b> {lab.steps === 1 ? "step" : "steps"}
         {lab.running && lab.rate > 0 && <span> at {count(Math.round(lab.rate))} a second</span>}
       </p>
-      {lab.error && <p role="alert">Training stopped: {lab.error}</p>}
+      {lab.error && <p role="alert">{lab.error}</p>}
     </div>
   );
 }

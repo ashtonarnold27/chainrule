@@ -71,8 +71,14 @@ export function LineChart(props: { title: string; steps: readonly number[]; line
               <text className="tick" x={M.left - 8} y={y(t) + 4} textAnchor="end">{Number(t.toPrecision(3))}</text>
             </g>
           ))}
-          <text className="tick" x={M.left} y={HEIGHT - 6}>0</text>
-          <text className="tick" x={right} y={HEIGHT - 6} textAnchor="end">{count(last)} steps</text>
+          {steps.length > 0 ? (
+            <>
+              <text className="tick" x={M.left} y={HEIGHT - 6}>0</text>
+              <text className="tick" x={right} y={HEIGHT - 6} textAnchor="end">{count(last)} {last === 1 ? "step" : "steps"}</text>
+            </>
+          ) : (
+            <text className="tick" x={M.left} y={HEIGHT - 6}>Fills in during training</text>
+          )}
           {references.map((r, i) => (
             <g key={r.label}>
               <line className="reference" x1={M.left} x2={right} y1={y(r.value)} y2={y(r.value)} />
@@ -90,7 +96,7 @@ export function LineChart(props: { title: string; steps: readonly number[]; line
           {at !== null && <line className="cross" x1={x(steps[at]!)} x2={x(steps[at]!)} y1={M.top} y2={HEIGHT - M.bottom} />}
         </svg>
       )}
-      <details>
+      <details hidden={steps.length === 0}>
         <summary>As a table</summary>
         <table>
           <thead>

@@ -1,11 +1,16 @@
 export { grad, hessian, hvp, isRecording, noGrad, topologicalOrder } from "./autograd.ts";
 export type { GradOptions, GraphNode } from "./autograd.ts";
 export { backend, useWasm } from "./backend/wasm.ts";
+export * from "./nn/flow.ts";
 export * from "./nn/layers.ts";
 export { Module } from "./nn/module.ts";
 export * from "./nn/transformer.ts";
 export * from "./ops/index.ts";
 export * from "./optim.ts";
+export { dequantize, fromSafetensors, quantize, toSafetensors } from "./checkpoint.ts";
+export type { Stored, StoredTensor } from "./checkpoint.ts";
+export { Crew, serve } from "./parallel.ts";
+export type { Port, Task } from "./parallel.ts";
 export { Random } from "./random.ts";
 export type { Shape } from "./shape.ts";
 export { full, ones, Tensor, tensor, zeros } from "./tensor.ts";

@@ -13,6 +13,8 @@ export interface Lab<Frame, Command> {
   tell(command: Command): void;
   /** Starts over with fresh weights. */
   reset(): void;
+  /** Starts over with a network that was trained before and comes with the page. */
+  skip(): Promise<void>;
 }
 
 /** The worker, and what the page knows about it between messages. */
@@ -28,7 +30,9 @@ class Trainer {
     this.#worker.addEventListener("message", ({ data }: MessageEvent<FromWorker>) => {
       this.#waiting = false;
       // Frames of a network that has since been replaced are dropped.
-      if (data.id === this.#id) hear(data);
+      if (data.id !== this.#id) return;
+      if (data.type === "frame" && data.busy) this.#stale = true;
+      hear(data);
     });
     this.#worker.addEventListener("error", (e) =>
       hear({ type: "failed", id: this.#id, message: e.message || "The training worker could not start." }),
@@ -52,8 +56,8 @@ class Trainer {
     this.#send(message);
     this.#stale = true;
   }
-  open(lab: string, config: unknown): void {
-    this.touch({ type: "open", id: ++this.#id, lab, config });
+  open(lab: string, config: unknown, trained?: ArrayBuffer): void {
+    this.touch({ type: "open", id: ++this.#id, lab, config, trained });
     this.#send({ type: "run", on: this.running });
   }
   run(on: boolean): void {
@@ -89,7 +93,7 @@ export function useLab<Frame, Command, Config>(
   useEffect(() => {
     const t = new Trainer((message) => {
       if (message.type === "failed") {
-        setError(message.message);
+        setError(`Training stopped: ${message.message}`);
         wanted.current = t.running = false;
         setRunning(false);
         return;
@@ -105,7 +109,10 @@ export function useLab<Frame, Command, Config>(
     return () => t.close();
   }, []);
 
+  // Counts the networks asked for, so that a slow download does not replace a newer one.
+  const asked = useRef(0);
   const reset = useCallback(() => {
+    asked.current++;
     if (config === null) return;
     setError(null);
     trainer.current?.open(lab, config);
@@ -117,7 +124,22 @@ export function useLab<Frame, Command, Config>(
     setRunning(on);
     trainer.current?.run(on);
   }, []);
+  const skip = useCallback(async () => {
+    if (config === null) return;
+    setError(null);
+    run(false);
+    const ask = ++asked.current;
+    try {
+      const response = await fetch(new URL(`data/trained/${lab}.safetensors`, document.baseURI));
+      if (!response.ok) throw new Error(String(response.status));
+      const trained = await response.arrayBuffer();
+      if (ask === asked.current) trainer.current?.open(lab, config, trained);
+    } catch {
+      if (ask !== asked.current) return;
+      setError("The trained network could not be loaded. Check your connection and try again.");
+    }
+  }, [lab, config, run]);
   const step = useCallback(() => trainer.current?.touch({ type: "step" }), []);
   const tell = useCallback((command: Command) => trainer.current?.touch({ type: "tell", command }), []);
-  return { ...view, running, error, run, step, tell, reset };
+  return { ...view, running, error, run, step, tell, reset, skip };
 }

@@ -34,8 +34,7 @@ export default function Text() {
     tell({ prompt });
     tell({ temperature });
   }, [ready, config, prompt, temperature, tell]);
-  const restart = (): void => {
-    lab.reset();
+  const brief = (): void => {
     tell({ prompt });
     tell({ temperature });
   };
@@ -51,7 +50,10 @@ export default function Text() {
       </div>
 
       <div className="bar">
-        <Transport lab={{ ...lab, reset: restart }} limit={LIMIT} />
+        <Transport
+          lab={{ ...lab, reset: () => { lab.reset(); brief(); } }} limit={LIMIT}
+          onSkip={own ? undefined : () => void lab.skip().then(brief)}
+        />
         {failed && !own && <p role="alert">The training text could not be loaded. Paste your own below, or reload the page.</p>}
       </div>
 
@@ -62,6 +64,7 @@ export default function Text() {
             {frame?.writing.text}
             <i aria-hidden="true" />
           </p>
+          <button type="button" disabled={!ready || lab.running} onClick={() => tell({ again: true })}>Write something else</button>
         </div>
         <ol aria-label="Earlier attempts, oldest first" tabIndex={0}>
           {frame?.earlier.toReversed().map((e) => (
@@ -129,7 +132,6 @@ function Attention({ frame, prompt, onPrompt }: { frame: TextFrame | null; promp
   const position = Math.min(at ?? length - 1, length - 1);
   const weights = frame?.attention[head.layer]?.[head.head];
   const row = weights && position >= 0 ? weights.subarray(position * length, (position + 1) * length) : null;
-  const top = row ? Math.max(...row) : 1;
   const visible = (c: string): string => (c === " " ? "space" : c === "\n" ? "new line" : c);
 
   return (
@@ -143,7 +145,7 @@ function Attention({ frame, prompt, onPrompt }: { frame: TextFrame | null; promp
               // oxlint-disable-next-line react/no-array-index-key -- letters are told apart by position
               key={i} type="button" aria-label={`Position ${i + 1}, ${visible(c)}`}
               className={i === position ? "here" : i > position ? "later" : ""}
-              style={{ background: row && i <= position ? shadeCss(ramp, (row[i]! / top) * 0.75) : undefined }}
+              style={{ background: row && i <= position ? shadeCss(ramp, Math.sqrt(row[i]!) * 0.75) : undefined }}
               onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)}
             >
               {c === " " ? "\u00A0" : c}

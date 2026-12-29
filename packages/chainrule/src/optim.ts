@@ -146,6 +146,50 @@ export function clipGradNorm(parameters: Iterable<Tensor>, limit: number): numbe
   return norm;
 }
 
+/**
+ * A running average of the weights. Each step jumps around a little, and the average of many steps
+ * is usually better than any one of them, most visibly in models that make pictures.
+ */
+export class WeightAverage {
+  readonly #parameters: readonly Tensor[];
+  readonly #average: Data[];
+  readonly #keep: number;
+  #updates = 0;
+
+  constructor(parameters: Iterable<Tensor>, keep = 0.99) {
+    this.#parameters = [...parameters];
+    this.#average = this.#parameters.map((p) => p.data.slice());
+    this.#keep = keep;
+  }
+
+  /** Takes in the current weights. Call it after each step of the optimizer. */
+  update(): void {
+    // A shorter memory at first, or the random starting weights would linger.
+    const keep = Math.min(this.#keep, ++this.#updates / (this.#updates + 9));
+    this.#parameters.forEach((p, i) => {
+      const average = this.#average[i]!;
+      for (let j = 0; j < average.length; j++) average[j] = average[j]! * keep + p.data[j]! * (1 - keep);
+    });
+  }
+
+  /** Forgets everything but the current weights. */
+  restart(): void {
+    this.#updates = 0;
+    this.#parameters.forEach((p, i) => this.#average[i]!.set(p.data));
+  }
+
+  /** Runs `work` with the averaged weights in place, then puts the current ones back. */
+  use<T>(work: () => T): T {
+    const current = this.#parameters.map((p) => p.data.slice());
+    this.#parameters.forEach((p, i) => p.data.set(this.#average[i]!));
+    try {
+      return work();
+    } finally {
+      this.#parameters.forEach((p, i) => p.data.set(current[i]!));
+    }
+  }
+}
+
 /** A learning rate that climbs for `warmup` steps, then eases down along half a cosine. */
 export function warmupCosine(step: number, peak: number, warmup: number, total: number, floor = 0): number {
   if (step < warmup) return (peak * (step + 1)) / warmup;

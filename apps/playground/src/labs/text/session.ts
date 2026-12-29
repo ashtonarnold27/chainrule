@@ -1,15 +1,16 @@
 import {
-  Adam, clipGradNorm, crossEntropy, noGrad, Random, Transformer, warmupCosine,
+  Adam, clipGradNorm, Crew, crossEntropy, noGrad, Random, Transformer, warmupCosine, type Task,
 } from "chainrule";
 import { History, type HistoryView } from "../../engine/history.ts";
-import type { Session } from "../../engine/protocol.ts";
+import { nobody, SHARDS, type Session } from "../../engine/protocol.ts";
+import { pack, unpack } from "../../engine/trained.ts";
 
 export interface TextConfig {
   text: string;
   seed: number;
 }
 
-export type TextCommand = { prompt: string } | { temperature: number };
+export type TextCommand = { prompt: string } | { temperature: number } | { again: true };
 
 export interface TextFrame {
   /** What it is writing now, and earlier pieces, with the steps at which each was begun and ended. */
@@ -53,6 +54,25 @@ export function milestones(pieces: readonly Piece[]): Piece[] {
   return kept;
 }
 
+/** Pieces of text, and for each character the one that follows it. */
+export interface TextShard {
+  x: Int32Array;
+  y: Int32Array;
+}
+
+const build = (vocabulary: number, rng: Random): Transformer =>
+  new Transformer({ vocabulary, context: CONTEXT, width: 64, heads: 4, layers: 2 }, rng);
+
+function taskOf(model: Transformer): Task<TextShard> {
+  return {
+    parameters: model.parameters(),
+    loss: ({ x, y }) => crossEntropy(model.logits(x, x.length / CONTEXT), y),
+  };
+}
+
+/** The same work for a helper, which gets its weights with every batch. */
+export const textTask = (vocabulary: number): Task<TextShard> => taskOf(build(vocabulary, new Random()));
+
 export class TextSession implements Session<TextFrame, TextCommand> {
   readonly limit = 4000;
   readonly #characters: string[];
@@ -63,6 +83,8 @@ export class TextSession implements Session<TextFrame, TextCommand> {
   /** Separate, so that looking at the network does not change how it trains. */
   readonly #writer: Random;
   readonly #model: Transformer;
+  readonly #task: Task<TextShard>;
+  readonly #crew: Crew<TextShard>;
   readonly #optimizer: Adam;
   readonly #history = new History(["train", "test"], 300);
   readonly #uniform: number;
@@ -76,7 +98,7 @@ export class TextSession implements Session<TextFrame, TextCommand> {
   #smooth = NaN;
   #testLoss = NaN;
 
-  constructor({ text, seed }: TextConfig) {
+  constructor({ text, seed }: TextConfig, hire = nobody) {
     this.#characters = [...new Set(text)].toSorted();
     this.#codes = new Map(this.#characters.map((c, i) => [c, i]));
     const ids = this.#encode(text);
@@ -87,10 +109,9 @@ export class TextSession implements Session<TextFrame, TextCommand> {
     this.#test = ids.slice(cut);
     this.#rng = new Random(seed);
     this.#writer = new Random(seed + 1);
-    this.#model = new Transformer(
-      { vocabulary: this.#characters.length, context: CONTEXT, width: 64, heads: 4, layers: 2 },
-      this.#rng,
-    );
+    this.#model = build(this.#characters.length, this.#rng);
+    this.#task = taskOf(this.#model);
+    this.#crew = new Crew(this.#task, hire("text", this.#characters.length));
     this.#parameters = this.#model.parameterCount();
     this.#optimizer = new Adam(this.#model.parameters(), { lr: 0, beta2: 0.99, weightDecay: 0.01 });
     this.#uniform = Math.log(this.#characters.length);
@@ -99,26 +120,53 @@ export class TextSession implements Session<TextFrame, TextCommand> {
     this.#frequency = [...counts.values()].reduce((h, n) => h - (n / ids.length) * Math.log(n / ids.length), 0);
   }
 
-  step(): void {
+  async step(): Promise<void> {
     this.#optimizer.lr = warmupCosine(this.#steps, 4e-3, 50, this.limit, 4e-4);
-    this.#optimizer.zeroGrad();
-    const graph = this.#loss(this.#train);
-    graph.backward();
+    const shards = Array.from({ length: SHARDS }, () => this.#pick(this.#train, BATCH / SHARDS));
+    const loss = await this.#crew.gradients(shards);
     clipGradNorm(this.#optimizer.parameters, 1);
     this.#optimizer.step();
-    const loss = graph.item();
     this.#smooth = this.#steps === 0 ? loss : 0.95 * this.#smooth + 0.05 * loss;
     if (this.#steps % 10 === 0) {
-      const test = noGrad(() => this.#loss(this.#test)).item();
+      const test = noGrad(() => this.#task.loss(this.#pick(this.#test, BATCH))).item();
       this.#testLoss = this.#steps === 0 ? test : 0.8 * this.#testLoss + 0.2 * test;
       this.#history.add(this.#steps, { train: this.#smooth, test: this.#testLoss });
     }
     this.#steps++;
   }
 
+  /** The average surprise over the whole text held back from training. */
+  judge(): number {
+    const windows = Math.floor((this.#test.length - 1) / CONTEXT);
+    let total = 0;
+    for (let i = 0; i < windows; i++) {
+      const at = i * CONTEXT;
+      total += noGrad(() => this.#task.loss({
+        x: this.#test.slice(at, at + CONTEXT), y: this.#test.slice(at + 1, at + CONTEXT + 1),
+      })).item();
+    }
+    return total / windows;
+  }
+
+  save(exact = false): Uint8Array {
+    return pack(this.#model, this.#steps, this.#history, exact);
+  }
+
+  load(file: Uint8Array): number {
+    this.#steps = unpack(file, this.#model, this.#history);
+    this.#writing = { from: this.#steps, to: this.#steps, text: "" };
+    return this.#steps;
+  }
+
   tell(command: TextCommand): void {
     if ("prompt" in command) this.#prompt = command.prompt;
-    else this.#temperature = command.temperature;
+    else if ("temperature" in command) this.#temperature = command.temperature;
+    else this.#writing = { from: this.#steps, to: this.#steps, text: "" };
+  }
+
+  /** A piece is finished even while training is paused. The next one waits for a network that has learned more. */
+  get busy(): boolean {
+    return this.#writing.text.length < PIECE;
   }
 
   frame(): TextFrame {
@@ -143,20 +191,21 @@ export class TextSession implements Session<TextFrame, TextCommand> {
     return Int32Array.from([...text].map((c) => this.#codes.get(c)!));
   }
 
-  /** The average surprise over random windows, each predicting its own next characters. */
-  #loss(ids: Int32Array) {
-    const x = new Int32Array(BATCH * CONTEXT);
-    const y = new Int32Array(BATCH * CONTEXT);
-    for (let row = 0; row < BATCH; row++) {
+  /** Random windows, each to predict its own next characters. */
+  #pick(ids: Int32Array, rows: number): TextShard {
+    const x = new Int32Array(rows * CONTEXT);
+    const y = new Int32Array(rows * CONTEXT);
+    for (let row = 0; row < rows; row++) {
       const at = this.#rng.int(ids.length - CONTEXT);
       x.set(ids.subarray(at, at + CONTEXT), row * CONTEXT);
       y.set(ids.subarray(at + 1, at + CONTEXT + 1), row * CONTEXT);
     }
-    return crossEntropy(this.#model.logits(x, BATCH), y);
+    return { x, y };
   }
 
   #write(count: number): void {
-    if (this.#writing.text.length >= PIECE) {
+    if (!this.busy) {
+      if (this.#writing.to === this.#steps) return;
       this.#earlier = milestones([this.#writing, ...this.#earlier]);
       this.#writing = { from: this.#steps, to: this.#steps, text: "" };
     }

@@ -1,45 +1,40 @@
 import { Random, type ActivationName } from "chainrule";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { linked, useLink } from "../../engine/link.ts";
 import { useLab } from "../../engine/useLab.ts";
-import { Choice, Slider, Transport } from "../../ui/Controls.tsx";
+import { Choice, CopyLink, Slider, Transport } from "../../ui/Controls.tsx";
 import { number, percent } from "../../ui/format.ts";
 import { LineChart } from "../../ui/LineChart.tsx";
-import { DATASETS, sample, type DatasetName, type Points } from "./datasets.ts";
+import { DATASETS, sample } from "./datasets.ts";
 import { Field } from "./Field.tsx";
 import { Network, type Spot } from "./Network.tsx";
+import { fromLink, MOST_LAYERS, MOST_NEURONS, RATES, START, toLink, type Source } from "./link.ts";
 import type { ShapesCommand, ShapesConfig, ShapesFrame } from "./session.ts";
 
-type Source = DatasetName | "drawn";
-
-const START: Points = {
-  xy: Float32Array.of(-0.45, 0.35, -0.3, 0.5, -0.55, 0.15, 0.4, -0.3, 0.55, -0.1, 0.25, -0.5),
-  label: Float32Array.of(1, 1, 1, 0, 0, 0),
-};
-const RATES = [0.0003, 0.001, 0.003, 0.01, 0.02, 0.03, 0.1, 0.3, 1];
-const MOST_LAYERS = 4;
-const MOST_NEURONS = 8;
-
 export default function Shapes() {
-  const [source, setSource] = useState<Source>("spirals");
-  const [noise, setNoise] = useState(0.02);
-  const [hidden, setHidden] = useState([8, 8, 6]);
-  const [activation, setActivation] = useState<ActivationName>("tanh");
-  const [optimizer, setOptimizer] = useState<ShapesConfig["optimizer"]>("adam");
-  const [rate, setRate] = useState(4);
-  const [drawn, setDrawn] = useState(START);
+  const [opening] = useState(() => fromLink(linked()));
+  const [source, setSource] = useState(opening.source);
+  const [noise, setNoise] = useState(opening.noise);
+  const [hidden, setHidden] = useState(opening.hidden);
+  const [activation, setActivation] = useState(opening.activation);
+  const [optimizer, setOptimizer] = useState(opening.optimizer);
+  const [rate, setRate] = useState(opening.rate);
+  const [drawn, setDrawn] = useState(opening.drawn);
+  const [seed, setSeed] = useState(opening.seed);
+  useLink("shapes", toLink({ source, noise, hidden, activation, optimizer, rate, drawn, seed }));
   const [spot, setSpot] = useState<Spot | null>(null);
   const [heldOut, setHeldOut] = useState(false);
 
   const points = useMemo(() => {
-    if (source === "drawn") return { train: START, test: null };
+    if (source === "drawn") return { train: START.drawn, test: null };
     const rng = new Random(11);
     return { train: sample(source, 260, noise, rng), test: sample(source, 200, noise, rng) };
   }, [source, noise]);
   // The learning rate is left out on purpose: it changes a running network instead of restarting it.
   const [firstRate] = useState(RATES[rate]!);
   const config = useMemo<ShapesConfig>(
-    () => ({ ...points, hidden, activation, optimizer, lr: firstRate, seed: 3 }),
-    [points, hidden, activation, optimizer, firstRate],
+    () => ({ ...points, hidden, activation, optimizer, lr: firstRate, seed }),
+    [points, hidden, activation, optimizer, firstRate, seed],
   );
   const lab = useLab<ShapesFrame, ShapesCommand, ShapesConfig>("shapes", config, true);
   const { tell } = lab;
@@ -68,13 +63,14 @@ export default function Shapes() {
       </div>
 
       <div className="bar">
-        <Transport lab={{ ...lab, reset: () => { lab.reset(); brief(); } }} />
+        {/* Other random weights each time, because a network can start unlucky and get stuck. */}
+        <Transport lab={{ ...lab, reset: () => setSeed(seed + 1) }} />
         <Choice
           label="Points"
           value={source}
           onChange={(v: Source) => {
             setSource(v);
-            setDrawn(START);
+            setDrawn(START.drawn);
           }}
           options={[
             ...DATASETS.map((d) => ({ value: d.name as Source, label: d.title })),
@@ -145,6 +141,7 @@ export default function Shapes() {
               straight line.
             </p>
           )}
+          <CopyLink />
         </section>
         <section className="results" aria-label="Results">
           <dl className="figures">

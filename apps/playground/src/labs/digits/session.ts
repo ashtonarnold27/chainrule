@@ -1,9 +1,10 @@
 import {
-  Activation, Adam, argmax, Conv2d, crossEntropy, Flatten, grad, Linear, MaxPool2d, noGrad, Random,
-  Sequential, Tensor,
+  Activation, Adam, argmax, Conv2d, Crew, crossEntropy, Flatten, grad, Linear, MaxPool2d, noGrad, Random,
+  Sequential, Tensor, type Task,
 } from "chainrule";
 import { History, type HistoryView } from "../../engine/history.ts";
-import type { Session } from "../../engine/protocol.ts";
+import { nobody, SHARDS, type Session } from "../../engine/protocol.ts";
+import { pack, unpack } from "../../engine/trained.ts";
 
 export interface DigitData {
   /** 28 x 28 bytes per image, training images first. */
@@ -50,11 +51,35 @@ const BATCH = 64;
 /** Held-out digits checked after each step. All 1,000 every time would halve the speed. */
 const PART = 50;
 
+export interface DigitsShard {
+  images: Float32Array;
+  labels: number[];
+}
+
+const build = (rng: Random): Sequential =>
+  new Sequential(
+    new Conv2d(1, 8, 3, rng, { pad: 1 }), new Activation("relu"), new MaxPool2d(2),
+    new Conv2d(8, 16, 3, rng, { pad: 1 }), new Activation("relu"), new MaxPool2d(2),
+    new Flatten(), new Linear(7 * 7 * 16, 10, rng),
+  );
+
+function taskOf(model: Sequential): Task<DigitsShard> {
+  return {
+    parameters: model.parameters(),
+    loss: ({ images, labels }) =>
+      crossEntropy(model.forward(new Tensor(images, [labels.length, SIDE, SIDE, 1])), labels),
+  };
+}
+
+/** The same work for a helper, which gets its weights with every batch. */
+export const digitsTask = (): Task<DigitsShard> => taskOf(build(new Random()));
+
 export class DigitsSession implements Session<DigitsFrame, DigitsCommand> {
   readonly limit = 2500;
   readonly #data: DigitData;
   readonly #rng: Random;
   readonly #model: Sequential;
+  readonly #crew: Crew<DigitsShard>;
   readonly #optimizer: Adam;
   readonly #history = new History(["loss"], 300);
   readonly #parameters: number;
@@ -66,15 +91,11 @@ export class DigitsSession implements Session<DigitsFrame, DigitsCommand> {
   #steps = 0;
   #smooth = NaN;
 
-  constructor({ data, seed, lr }: DigitsConfig) {
+  constructor({ data, seed, lr }: DigitsConfig, hire = nobody) {
     this.#data = data;
     this.#rng = new Random(seed);
-    const rng = this.#rng;
-    this.#model = new Sequential(
-      new Conv2d(1, 8, 3, rng, { pad: 1 }), new Activation("relu"), new MaxPool2d(2),
-      new Conv2d(8, 16, 3, rng, { pad: 1 }), new Activation("relu"), new MaxPool2d(2),
-      new Flatten(), new Linear(7 * 7 * 16, 10, rng),
-    );
+    this.#model = build(this.#rng);
+    this.#crew = new Crew(taskOf(this.#model), hire("digits", null));
     this.#parameters = this.#model.parameterCount();
     this.#optimizer = new Adam(this.#model.parameters(), { lr });
     this.#answers = new Uint8Array(data.test);
@@ -82,18 +103,29 @@ export class DigitsSession implements Session<DigitsFrame, DigitsCommand> {
     while (this.#cursor < data.test) this.#checkSome(200);
   }
 
-  step(): void {
+  async step(): Promise<void> {
     const { labels, train } = this.#data;
-    const picks = Array.from({ length: BATCH }, () => this.#rng.int(train));
-    this.#optimizer.zeroGrad();
-    const loss = crossEntropy(this.#model.forward(this.#images(picks)), picks.map((i) => labels[i]!));
-    loss.backward();
+    const loss = await this.#crew.gradients(Array.from({ length: SHARDS }, () => {
+      const picks = Array.from({ length: BATCH / SHARDS }, () => this.#rng.int(train));
+      return { images: this.#images(picks).data as Float32Array, labels: picks.map((i) => labels[i]!) };
+    }));
     this.#optimizer.step();
     // One batch's loss jumps around. A running average shows the trend.
-    this.#smooth = this.#steps === 0 ? loss.item() : 0.9 * this.#smooth + 0.1 * loss.item();
+    this.#smooth = this.#steps === 0 ? loss : 0.9 * this.#smooth + 0.1 * loss;
     this.#history.add(this.#steps, { loss: this.#smooth });
     this.#steps++;
     this.#checkSome(PART);
+  }
+
+  save(exact = false): Uint8Array {
+    return pack(this.#model, this.#steps, this.#history, exact);
+  }
+
+  load(file: Uint8Array): number {
+    this.#steps = unpack(file, this.#model, this.#history);
+    this.#cursor = 0;
+    while (this.#cursor < this.#data.test) this.#checkSome(200);
+    return this.#steps;
   }
 
   tell({ look }: DigitsCommand): void {

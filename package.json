@@ -13,10 +13,12 @@
     "dev": "npm run dev -w playground",
     "build": "npm run build -w playground",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p packages/chainrule && tsc --noEmit -p apps/playground",
-    "lint": "oxlint --deny-warnings packages apps scripts",
+    "typecheck": "tsc --noEmit -p packages/chainrule && tsc --noEmit -p apps/playground && tsc --noEmit -p experiments",
+    "lint": "oxlint --deny-warnings packages apps scripts experiments",
     "bench": "node packages/chainrule/bench/bench.ts",
+    "bench:parallel": "node packages/chainrule/bench/parallel.ts",
     "kernels": "node scripts/build-kernels.mjs",
+    "networks": "node scripts/train-networks.ts",
     "e2e": "npm run e2e -w playground"
   },
   "devDependencies": {

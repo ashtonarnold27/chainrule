@@ -29,6 +29,12 @@ export class History {
     }
   }
 
+  restore({ steps, series }: HistoryView): void {
+    this.steps = steps;
+    // JSON has no NaN and writes null.
+    for (const name of Object.keys(this.series)) this.series[name] = (series[name] ?? []).map((v) => v ?? NaN);
+  }
+
   view(): HistoryView {
     return { steps: this.steps, series: this.series };
   }

@@ -21,6 +21,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The shipped networks must open in somebody else's safetensors library too.
+      - run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet safetensors numpy
+          /tmp/venv/bin/python scripts/check-safetensors.py
 
   kernels:
     # The WebAssembly in the repository must be what the Rust source compiles to.
@@ -49,7 +54,7 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: apps/playground
       - run: npm run build
-      - run: npx playwright test --project ${{ matrix.browser }}
+      - run: npx playwright test --project "*${{ matrix.browser }}"
         working-directory: apps/playground
       - uses: actions/upload-artifact@v7
         if: failure()

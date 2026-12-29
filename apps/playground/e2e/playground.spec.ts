@@ -96,6 +96,20 @@ test("digits: a stroke survives the page falling behind the pen", async ({ page 
   expect(rows).toBeGreaterThan(140);
 });
 
+test("handwriting: it learns to write the number asked for", async ({ page }) => {
+  await page.goto("./#handwriting");
+  await page.getByRole("button", { name: "Train", exact: true }).click();
+  const read = async (): Promise<number> => Number.parseInt((await figure(page, "Read as the digit asked for").textContent())!, 10);
+  await expect.poll(read, { timeout: 55_000 }).toBeGreaterThan(25);
+  await page.getByLabel("Write this number").fill("3a1");
+  await expect(page.getByLabel("Write this number")).toHaveValue("31");
+  await expect(page.getByRole("img", { name: /^A written/ })).toHaveCount(2);
+  await page.getByRole("slider", { name: "From noise to digit", exact: true }).fill("0");
+  await expect(page.getByText("Pure noise")).toBeVisible();
+  await page.getByRole("slider", { name: "Steps from noise to digit" }).fill("0");
+  await expect(page.getByText("In a single step")).toBeVisible();
+});
+
 test("text: it writes, improves and shows its attention", async ({ page }) => {
   await page.goto("./#text");
   await page.getByRole("button", { name: "Train", exact: true }).click();
@@ -153,7 +167,7 @@ for (const width of [360, 720]) {
   test(`every lab fits a screen ${width} pixels wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("./");
-    for (const lab of ["Digits", "Text", "Optimizers", "Calculus", "Shapes"]) {
+    for (const lab of ["Digits", "Handwriting", "Text", "Optimizers", "Calculus", "Shapes"]) {
       await page.getByRole("navigation").getByRole("link", { name: lab }).click();
       await expect(page.getByRole("main", { name: `${lab} lab` }).getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForTimeout(300);

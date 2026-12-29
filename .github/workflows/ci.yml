@@ -49,7 +49,7 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: apps/playground
       - run: npm run build
-      - run: npx playwright test --project ${{ matrix.browser }}
+      - run: npx playwright test --project "*${{ matrix.browser }}"
         working-directory: apps/playground
       - uses: actions/upload-artifact@v7
         if: failure()

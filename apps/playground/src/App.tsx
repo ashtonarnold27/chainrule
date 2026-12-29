@@ -24,7 +24,9 @@ export function App() {
   }, []);
   const here = useRef<HTMLAnchorElement>(null);
   // On a narrow screen the row of labs scrolls sideways.
-  useEffect(() => here.current?.scrollIntoView({ block: "nearest", inline: "center" }), [id]);
+  useEffect(() => {
+    here.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [id]);
   const { Lab, title } = LABS.find((l) => l.id === id)!;
   return (
     <>

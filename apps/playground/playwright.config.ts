@@ -5,17 +5,21 @@ import { defineConfig, devices } from "@playwright/test";
 const installed = "/opt/pw-browsers/chromium";
 const executablePath = !process.env.CI && existsSync(installed) ? installed : undefined;
 
+const TOUCH = "touch.spec.ts";
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
   forbidOnly: !!process.env.CI,
   use: { baseURL: "http://localhost:4174", trace: "retain-on-failure" },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"], launchOptions: { executablePath } } },
+    { name: "chromium", testIgnore: TOUCH, use: { ...devices["Desktop Chrome"], launchOptions: { executablePath } } },
+    { name: "phone-chromium", testMatch: TOUCH, use: { ...devices["Pixel 7"], launchOptions: { executablePath } } },
     ...(process.env.CI
       ? [
-          { name: "firefox", use: devices["Desktop Firefox"] },
-          { name: "webkit", use: devices["Desktop Safari"] },
+          { name: "firefox", testIgnore: TOUCH, use: devices["Desktop Firefox"] },
+          { name: "webkit", testIgnore: TOUCH, use: devices["Desktop Safari"] },
+          { name: "phone-webkit", testMatch: TOUCH, use: devices["iPhone 15"] },
         ]
       : []),
   ],

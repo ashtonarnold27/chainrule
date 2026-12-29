@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLab } from "../../engine/useLab.ts";
 import { Heatmap } from "../../ui/Canvas.tsx";
 import { Transport } from "../../ui/Controls.tsx";
@@ -24,7 +24,10 @@ export default function Digits() {
   const lab = useLab<DigitsFrame, DigitsCommand, DigitsConfig>("digits", config);
   const { frame, tell } = lab;
 
+  /** What the person last put on the pad. */
+  const chosen = useRef<Float32Array | null>(null);
   const look = (next: Float32Array): void => {
+    chosen.current = next;
     setPicture(next);
     tell({ look: next });
   };
@@ -33,11 +36,11 @@ export default function Digits() {
     setExample(index);
     look(image(data, index));
   };
-  // The first example goes up as soon as there is a network to show it to.
+  // The first example goes up as soon as there is a network to show it to, unless someone was quicker.
   const ready = frame !== null;
   useEffect(() => {
     if (!data) return;
-    const first = image(data, 0);
+    const first = chosen.current ?? image(data, 0);
     setPicture(first);
     tell({ look: first });
   }, [data, ready, tell]);

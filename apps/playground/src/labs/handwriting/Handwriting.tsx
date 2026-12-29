@@ -68,7 +68,7 @@ export default function Handwriting() {
       </div>
 
       <div className="bar">
-        <Transport lab={{ ...lab, reset: () => { lab.reset(); wish(); } }} limit={LIMIT} />
+        <Transport lab={{ ...lab, reset: () => { lab.reset(); wish(); } }} limit={LIMIT} onSkip={() => void lab.skip().then(wish)} />
         {failed && <p role="alert">The digits could not be loaded. Check your connection and reload the page.</p>}
       </div>
 

@@ -40,7 +40,7 @@ const hire: Hire = (lab, spec) => {
 };
 
 /** How the current network was asked for, and everything said to it before its first step. */
-let opened: { lab: string; config: unknown; told: unknown[] } | null = null;
+let opened: { lab: string; config: unknown; trained?: ArrayBuffer | undefined; from: number; told: unknown[] } | null = null;
 
 /** A helper that could not start never answers, so the first step never ends. Begin again without any. */
 function abandoned(): void {
@@ -51,10 +51,16 @@ function abandoned(): void {
   dismiss();
   looping = stepping = false;
   void guarded(() => {
-    session = labs[opened!.lab]!(opened!.config, hire);
-    for (const command of opened!.told) session.tell(command);
+    build();
+    for (const command of opened!.told) session!.tell(command);
     return loop();
   });
+}
+
+function build(): void {
+  const { lab, config, trained } = opened!;
+  session = labs[lab]!(config, hire);
+  if (trained) opened!.from = steps = session.load!(new Uint8Array(trained));
 }
 
 let session: Session<any, any> | null = null;
@@ -154,8 +160,8 @@ self.addEventListener("message", ({ data }: MessageEvent<ToWorker>) =>
         retired.push(...ports);
         ports = [];
         if (!stepping) dismiss();
-        opened = { lab: data.lab, config: data.config, told: [] };
-        session = labs[data.lab]!(data.config, hire);
+        opened = { lab: data.lab, config: data.config, trained: data.trained, from: 0, told: [] };
+        build();
         break;
       case "run":
         // Counting from now, or it would race to make up for the time spent paused.
@@ -166,12 +172,15 @@ self.addEventListener("message", ({ data }: MessageEvent<ToWorker>) =>
       case "step":
         return train();
       case "tell":
-        if (steps === 0) opened?.told.push(data.command);
+        if (steps === opened?.from) opened.told.push(data.command);
         session?.tell(data.command);
         break;
       case "look":
         // The page asks for each frame when it is ready to draw, so frames never queue up.
-        if (session) post({ type: "frame", id, frame: session.frame(), steps, rate: rate(), finished: finished() });
+        if (session) {
+          const frame = session.frame();
+          post({ type: "frame", id, frame, steps, rate: rate(), finished: finished(), busy: session.busy ?? false });
+        }
         break;
     }
   }),

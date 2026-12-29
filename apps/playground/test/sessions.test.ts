@@ -10,6 +10,16 @@ import { ShapesSession, type ShapesConfig } from "../src/labs/shapes/session.ts"
 import { milestones, TextSession, type Piece } from "../src/labs/text/session.ts";
 import { compact, percent, ticks } from "../src/ui/format.ts";
 
+test("a saved network carries on where it was", async () => {
+  const [trained, copy] = [new LookupSession({ layers: 2, seed: 4 }), new LookupSession({ layers: 2, seed: 9 })];
+  for (let i = 0; i < 3; i++) await trained.step();
+  expect(copy.load(trained.save(true))).toBe(3);
+  expect(copy.frame().surprise).toBe(trained.frame().surprise);
+  expect(copy.frame().history).toEqual(JSON.parse(
+    JSON.stringify(trained.frame().history, (_, v) => (typeof v === "number" ? Number(v.toPrecision(4)) : v)),
+  ));
+});
+
 describe("shapes", () => {
   const config = (more: Partial<ShapesConfig>): ShapesConfig => {
     const rng = new Random(11);
@@ -184,6 +194,20 @@ describe("text", () => {
     // Every row of attention shares out exactly one.
     const n = frame.prompt.length;
     expect(frame.attention[0]![0]!.slice(-n).reduce((a, b) => a + b)).toBeCloseTo(1, 5);
+  });
+
+  test("while paused it finishes its piece, and writes another only when asked", async () => {
+    const session = new TextSession({ text: "to be or not to be. ".repeat(200), seed: 1 });
+    while (session.busy) session.frame();
+    const { text } = session.frame().writing;
+    expect(session.frame().writing.text).toBe(text);
+    expect(session.frame().earlier).toEqual([]);
+    session.tell({ again: true });
+    expect(session.busy).toBe(true);
+    while (session.busy) session.frame();
+    expect(session.frame().writing.text).not.toBe(text);
+    await session.step();
+    expect(session.frame().earlier).toHaveLength(1);
   });
 
   test("earlier pieces reach back to the first one, however long it runs", () => {

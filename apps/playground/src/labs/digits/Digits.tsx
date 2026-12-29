@@ -57,7 +57,10 @@ export default function Digits() {
       </div>
 
       <div className="bar">
-        <Transport lab={{ ...lab, reset: () => { lab.reset(); tell({ look: picture }); } }} limit={LIMIT} />
+        <Transport
+          lab={{ ...lab, reset: () => { lab.reset(); tell({ look: picture }); } }} limit={LIMIT}
+          onSkip={() => void lab.skip().then(() => tell({ look: chosen.current ?? picture }))}
+        />
         {failed && <p role="alert">The digits could not be loaded. Check your connection and reload the page.</p>}
       </div>
 

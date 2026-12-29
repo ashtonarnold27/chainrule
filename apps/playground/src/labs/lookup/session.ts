@@ -3,6 +3,7 @@ import {
 } from "chainrule";
 import { History, type HistoryView } from "../../engine/history.ts";
 import { nobody, SHARDS, type Session } from "../../engine/protocol.ts";
+import { pack, unpack } from "../../engine/trained.ts";
 
 export interface LookupConfig {
   layers: number;
@@ -111,6 +112,16 @@ export class LookupSession implements Session<LookupFrame, LookupCommand> {
     clipGradNorm(this.#optimizer.parameters, 1);
     this.#optimizer.step();
     this.#steps++;
+  }
+
+  save(exact = false): Uint8Array {
+    return pack(this.#model, this.#steps, this.#history, exact);
+  }
+
+  load(file: Uint8Array): number {
+    this.#steps = unpack(file, this.#model, this.#history);
+    this.#seen = -1;
+    return this.#steps;
   }
 
   tell(command: LookupCommand): void {

@@ -34,8 +34,7 @@ export default function Text() {
     tell({ prompt });
     tell({ temperature });
   }, [ready, config, prompt, temperature, tell]);
-  const restart = (): void => {
-    lab.reset();
+  const brief = (): void => {
     tell({ prompt });
     tell({ temperature });
   };
@@ -51,7 +50,10 @@ export default function Text() {
       </div>
 
       <div className="bar">
-        <Transport lab={{ ...lab, reset: restart }} limit={LIMIT} />
+        <Transport
+          lab={{ ...lab, reset: () => { lab.reset(); brief(); } }} limit={LIMIT}
+          onSkip={own ? undefined : () => void lab.skip().then(brief)}
+        />
         {failed && !own && <p role="alert">The training text could not be loaded. Paste your own below, or reload the page.</p>}
       </div>
 
@@ -62,6 +64,7 @@ export default function Text() {
             {frame?.writing.text}
             <i aria-hidden="true" />
           </p>
+          <button type="button" disabled={!ready || lab.running} onClick={() => tell({ again: true })}>Write something else</button>
         </div>
         <ol aria-label="Earlier attempts, oldest first" tabIndex={0}>
           {frame?.earlier.toReversed().map((e) => (

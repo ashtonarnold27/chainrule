@@ -18,6 +18,7 @@
     "bench": "node packages/chainrule/bench/bench.ts",
     "bench:parallel": "node packages/chainrule/bench/parallel.ts",
     "kernels": "node scripts/build-kernels.mjs",
+    "networks": "node scripts/train-networks.ts",
     "e2e": "npm run e2e -w playground"
   },
   "devDependencies": {

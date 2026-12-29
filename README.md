@@ -24,6 +24,8 @@ it learns.
 | **Optimizers** | Race gradient descent, momentum, RMSProp, Adam and Newton's method down the same hill. |
 | **Calculus** | Type a formula and step through the chain rule on its graph, down to exact second derivatives. |
 
+In a hurry? Digits, Handwriting, Text and Lookup have a button that skips to a network trained earlier.
+
 ![Six digits appearing out of noise, each above the most similar real digit](docs/images/handwriting.gif)
 
 *After about a minute of training. The small digits are the most similar ones among the 8,000 it learned from.*
@@ -64,6 +66,8 @@ for (let step = 0; step < 500; step++) {
   matching model that generates pictures.
 - **Optimizers:** SGD with momentum or Nesterov, RMSProp, Adam and AdamW, with clipping and a schedule.
 - **Several cores.** A batch can be shared between threads, with the same result, bit for bit, on any number.
+- **Saving and loading** in the safetensors format, which PyTorch projects share weights in, with optional rounding to
+  8 bits.
 - **Fast enough to be fun.** Heavy loops run in 10 KB of hand-vectorised WebAssembly, built from Rust.
 
 ## How do I know it is right?
@@ -94,6 +98,18 @@ Sharing that transformer step between threads takes it from 219 ms on one to 115
 (`npm run bench:parallel`). Remembering past attention takes writing 64 characters from 186 ms to 31.
 In the playground the gain from threads is smaller, because the browser needs the processor too.
 
+## Size
+
+The networks behind "Skip to trained" are stored as 8-bit integers with one scale per row. `npm run networks` trains
+them again and prints this table.
+
+| | 32 bits | 8 bits | Measured with 32 bits | With 8 bits |
+| --- | ---: | ---: | --- | --- |
+| Digits | 38 KB | 15 KB | 97.6% of unseen digits right | 97.6% |
+| Handwriting | 1,514 KB | 401 KB | 39 of 40 written digits read as asked | 39 of 40 |
+| Text | 424 KB | 120 KB | surprise 1.6154 per unseen character | 1.6157 |
+| Lookup | 238 KB | 72 KB | surprise 0.0030 per looked-up letter | 0.0032 |
+
 ## Run it
 
 You need Node 22 or later. Rust is only needed to change the kernels.
@@ -103,6 +119,7 @@ npm install
 npm run dev        # the playground
 npm test           # library and lab tests
 npm run e2e        # browser tests, after npm run build
+npm run networks   # retrain the networks that ship with the playground
 npm run kernels    # rebuild the WebAssembly
 ```
 

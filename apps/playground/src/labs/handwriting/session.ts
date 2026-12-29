@@ -1,6 +1,7 @@
 import { Adam, Crew, FlowModel, Random, Tensor, warmupCosine, WeightAverage, type Task } from "chainrule";
 import { History, type HistoryView } from "../../engine/history.ts";
 import { nobody, SHARDS, type Session } from "../../engine/protocol.ts";
+import { pack, unpack } from "../../engine/trained.ts";
 import type { DigitData } from "../digits/session.ts";
 
 export interface HandwritingConfig {
@@ -104,6 +105,17 @@ export class HandwritingSession implements Session<HandwritingFrame, Wish> {
     this.#smooth = this.#steps === 0 ? loss : 0.95 * this.#smooth + 0.05 * loss;
     this.#history.add(this.#steps, { loss: this.#smooth });
     this.#steps++;
+  }
+
+  save(exact = false): Uint8Array {
+    return this.#average.use(() => pack(this.#model, this.#steps, this.#history, exact));
+  }
+
+  load(file: Uint8Array): number {
+    this.#steps = unpack(file, this.#model, this.#history);
+    this.#average.restart();
+    this.#written = -1;
+    return this.#steps;
   }
 
   tell(wish: Wish): void {

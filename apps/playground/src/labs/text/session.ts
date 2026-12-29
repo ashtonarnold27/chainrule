@@ -3,13 +3,14 @@ import {
 } from "chainrule";
 import { History, type HistoryView } from "../../engine/history.ts";
 import { nobody, SHARDS, type Session } from "../../engine/protocol.ts";
+import { pack, unpack } from "../../engine/trained.ts";
 
 export interface TextConfig {
   text: string;
   seed: number;
 }
 
-export type TextCommand = { prompt: string } | { temperature: number };
+export type TextCommand = { prompt: string } | { temperature: number } | { again: true };
 
 export interface TextFrame {
   /** What it is writing now, and earlier pieces, with the steps at which each was begun and ended. */
@@ -134,9 +135,38 @@ export class TextSession implements Session<TextFrame, TextCommand> {
     this.#steps++;
   }
 
+  /** The average surprise over the whole text held back from training. */
+  judge(): number {
+    const windows = Math.floor((this.#test.length - 1) / CONTEXT);
+    let total = 0;
+    for (let i = 0; i < windows; i++) {
+      const at = i * CONTEXT;
+      total += noGrad(() => this.#task.loss({
+        x: this.#test.slice(at, at + CONTEXT), y: this.#test.slice(at + 1, at + CONTEXT + 1),
+      })).item();
+    }
+    return total / windows;
+  }
+
+  save(exact = false): Uint8Array {
+    return pack(this.#model, this.#steps, this.#history, exact);
+  }
+
+  load(file: Uint8Array): number {
+    this.#steps = unpack(file, this.#model, this.#history);
+    this.#writing = { from: this.#steps, to: this.#steps, text: "" };
+    return this.#steps;
+  }
+
   tell(command: TextCommand): void {
     if ("prompt" in command) this.#prompt = command.prompt;
-    else this.#temperature = command.temperature;
+    else if ("temperature" in command) this.#temperature = command.temperature;
+    else this.#writing = { from: this.#steps, to: this.#steps, text: "" };
+  }
+
+  /** A piece is finished even while training is paused. The next one waits for a network that has learned more. */
+  get busy(): boolean {
+    return this.#writing.text.length < PIECE;
   }
 
   frame(): TextFrame {
@@ -174,7 +204,8 @@ export class TextSession implements Session<TextFrame, TextCommand> {
   }
 
   #write(count: number): void {
-    if (this.#writing.text.length >= PIECE) {
+    if (!this.busy) {
+      if (this.#writing.to === this.#steps) return;
       this.#earlier = milestones([this.#writing, ...this.#earlier]);
       this.#writing = { from: this.#steps, to: this.#steps, text: "" };
     }

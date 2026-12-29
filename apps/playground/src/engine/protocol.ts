@@ -18,6 +18,11 @@ export interface Session<Frame = unknown, Command = unknown> {
   frame(): Frame;
   /** Reacts to the person: a changed learning rate, a drawing, a prompt. */
   tell(command: Command): void;
+  /** The network as a file, and back. Loading returns how many steps it was trained for. */
+  save?(exact?: boolean): Uint8Array;
+  load?(file: Uint8Array): number;
+  /** The next frame shows something new even if training is paused, so the page should ask for it. */
+  readonly busy?: boolean;
   /** At most this many steps per second, so that small networks do not finish in a blink. */
   readonly pace?: number;
   /** Training stops by itself after this many steps. */
@@ -25,7 +30,7 @@ export interface Session<Frame = unknown, Command = unknown> {
 }
 
 export type ToWorker =
-  | { type: "open"; id: number; lab: string; config: unknown }
+  | { type: "open"; id: number; lab: string; config: unknown; trained?: ArrayBuffer }
   | { type: "run"; on: boolean }
   | { type: "step" }
   | { type: "tell"; command: unknown }
@@ -36,5 +41,5 @@ export type ToWorker =
  * frame sent just before a click on Train would say no, and look as if training had stopped.
  */
 export type FromWorker =
-  | { type: "frame"; id: number; frame: unknown; steps: number; rate: number; finished: boolean }
+  | { type: "frame"; id: number; frame: unknown; steps: number; rate: number; finished: boolean; busy: boolean }
   | { type: "failed"; id: number; message: string };

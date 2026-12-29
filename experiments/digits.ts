@@ -5,7 +5,7 @@ import { halve } from "../apps/playground/src/labs/handwriting/session.ts";
 const folder = new URL("../apps/playground/public/data/", import.meta.url);
 
 /** The playground's digits as 14 x 14 pictures from -1 to 1, and their labels. Test digits come last. */
-export function digits(): { pictures: Float32Array; labels: Uint8Array; train: number; test: number } {
+export function digits(): { pixels: Uint8Array; pictures: Float32Array; labels: Uint8Array; train: number; test: number } {
   const { train, test, labels } = JSON.parse(readFileSync(new URL("digits.json", folder), "utf8"));
   const { width, height, values } = grey(readFileSync(new URL("digits.png", folder)));
   const pixels = new Uint8Array(width * height);
@@ -13,7 +13,7 @@ export function digits(): { pictures: Float32Array; labels: Uint8Array; train: n
     const [x, y] = [i % width, Math.floor(i / width)];
     pixels[(Math.floor(y / 28) * (width / 28) + Math.floor(x / 28)) * 784 + (y % 28) * 28 + (x % 28)] = values[i]!;
   }
-  return { pictures: halve(pixels, train + test), labels: Uint8Array.from(labels as string, Number), train, test };
+  return { pixels, pictures: halve(pixels, train + test), labels: Uint8Array.from(labels as string, Number), train, test };
 }
 
 /** Reads the one kind of PNG that scripts/make-data.py writes: 16 colours from a table, two pixels a byte. */

@@ -180,6 +180,46 @@ test("calculus: a formula becomes a graph with the right derivatives", async ({ 
   await expect(page.getByRole("alert")).toHaveText("The formula stops too early.");
 });
 
+for (const { lab, measure, least } of [
+  { lab: "digits", measure: "Right on 1,000 unseen digits", least: 97 },
+  { lab: "lookup", measure: "Right where a row repeats", least: 95 },
+]) {
+  test(`${lab}: a visitor in a hurry can skip to a trained network, and start over`, async ({ page }) => {
+    await page.goto(`./#${lab}`);
+    await page.getByRole("button", { name: "Skip to trained" }).click();
+    await expect.poll(() => percentOf(page, measure), { timeout: 15_000 }).toBeGreaterThan(least);
+    await expect(page.getByRole("button", { name: "Skip to trained" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Start over" }).click();
+    await expect(page.getByRole("button", { name: "Skip to trained" })).toBeVisible();
+    await expect(page.locator(".progress")).toHaveText(/^0/);
+  });
+}
+
+test("handwriting and text: a trained network answers at once", async ({ page }) => {
+  await page.goto("./#handwriting");
+  await page.getByRole("button", { name: "Skip to trained" }).click();
+  await expect(page.locator(".progress")).toHaveText(/^3,000/);
+  await page.goto("./#text");
+  await page.getByRole("button", { name: "Skip to trained" }).click();
+  await expect(page.locator(".progress")).toHaveText(/^4,000/);
+  const written = async (): Promise<number> => (await page.locator(".manuscript").textContent())!.length;
+  await expect.poll(written).toBeGreaterThanOrEqual(160);
+  const first = await page.locator(".manuscript").textContent();
+  await page.getByRole("button", { name: "Write something else" }).click();
+  await expect(page.locator(".manuscript")).not.toHaveText(first!);
+  await expect.poll(written).toBeGreaterThanOrEqual(160);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a trained network that cannot be fetched says so, and training still works", async ({ page }) => {
+  await page.route("**/trained/*", (route) => route.abort());
+  await page.goto("./#lookup");
+  await page.getByRole("button", { name: "Skip to trained" }).click();
+  await expect(page.getByRole("alert")).toHaveText(/could not be loaded/);
+  await page.getByRole("button", { name: "Train", exact: true }).click();
+  await expect(page.locator(".progress")).toHaveText(/^[1-9]/);
+});
+
 test("the theme can be switched, and is remembered", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("./#calculus");

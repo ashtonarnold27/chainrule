@@ -32,7 +32,10 @@ export default function Lookup() {
       </div>
 
       <div className="bar">
-        <Transport lab={{ ...lab, reset: () => { lab.reset(); look(); } }} limit={LIMIT} />
+        <Transport
+          lab={{ ...lab, reset: () => { lab.reset(); look(); } }} limit={LIMIT}
+          onSkip={layers === "2" ? () => void lab.skip().then(look) : undefined}
+        />
         <Choice
           label="Layers" value={layers}
           onChange={(v: "1" | "2") => {

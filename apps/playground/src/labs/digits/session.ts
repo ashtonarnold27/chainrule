@@ -4,6 +4,7 @@ import {
 } from "chainrule";
 import { History, type HistoryView } from "../../engine/history.ts";
 import { nobody, SHARDS, type Session } from "../../engine/protocol.ts";
+import { pack, unpack } from "../../engine/trained.ts";
 
 export interface DigitData {
   /** 28 x 28 bytes per image, training images first. */
@@ -114,6 +115,17 @@ export class DigitsSession implements Session<DigitsFrame, DigitsCommand> {
     this.#history.add(this.#steps, { loss: this.#smooth });
     this.#steps++;
     this.#checkSome(PART);
+  }
+
+  save(exact = false): Uint8Array {
+    return pack(this.#model, this.#steps, this.#history, exact);
+  }
+
+  load(file: Uint8Array): number {
+    this.#steps = unpack(file, this.#model, this.#history);
+    this.#cursor = 0;
+    while (this.#cursor < this.#data.test) this.#checkSome(200);
+    return this.#steps;
   }
 
   tell({ look }: DigitsCommand): void {

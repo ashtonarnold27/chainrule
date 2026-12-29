@@ -21,6 +21,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The shipped networks must open in somebody else's safetensors library too.
+      - run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet safetensors numpy
+          /tmp/venv/bin/python scripts/check-safetensors.py
 
   kernels:
     # The WebAssembly in the repository must be what the Rust source compiles to.

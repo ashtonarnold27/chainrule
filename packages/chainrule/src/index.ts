@@ -7,6 +7,8 @@ export { Module } from "./nn/module.ts";
 export * from "./nn/transformer.ts";
 export * from "./ops/index.ts";
 export * from "./optim.ts";
+export { dequantize, fromSafetensors, quantize, toSafetensors } from "./checkpoint.ts";
+export type { Stored, StoredTensor } from "./checkpoint.ts";
 export { Crew, serve } from "./parallel.ts";
 export type { Port, Task } from "./parallel.ts";
 export { Random } from "./random.ts";

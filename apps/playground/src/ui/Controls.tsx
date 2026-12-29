@@ -48,7 +48,7 @@ export function Slider(props: {
 }
 
 /** Start, stop, one step, start over, and how far along it is. */
-export function Transport({ lab, limit }: { lab: Lab<any, any>; limit?: number }) {
+export function Transport({ lab, limit, onSkip }: { lab: Lab<any, any>; limit?: number; onSkip?(): void }) {
   const done = limit !== undefined && lab.steps >= limit;
   return (
     <div className="transport">
@@ -61,11 +61,16 @@ export function Transport({ lab, limit }: { lab: Lab<any, any>; limit?: number }
       <button type="button" disabled={!lab.frame} onClick={lab.reset}>
         Start over
       </button>
+      {onSkip && !done && (
+        <button type="button" disabled={!lab.frame} onClick={onSkip}>
+          Skip to trained
+        </button>
+      )}
       <p className="progress">
         <b>{count(lab.steps)}</b> {lab.steps === 1 ? "step" : "steps"}
         {lab.running && lab.rate > 0 && <span> at {count(Math.round(lab.rate))} a second</span>}
       </p>
-      {lab.error && <p role="alert">Training stopped: {lab.error}</p>}
+      {lab.error && <p role="alert">{lab.error}</p>}
     </div>
   );
 }

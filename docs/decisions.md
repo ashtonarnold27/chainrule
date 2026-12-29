@@ -78,6 +78,19 @@ allow it only on pages served with special headers, which GitHub Pages cannot se
 *Price:* on a single core, four small shards take longer than one large batch: 219 ms instead of 204 for the benchmark's
 transformer.
 
+## Trained networks are ordinary safetensors files
+
+A format of our own would have been ten lines shorter. But a file that only its own program can read proves little,
+and safetensors is simple enough: a JSON header, then the numbers. Continuous integration opens the shipped files
+with Python's library, so the claim is checked by somebody else's code.
+
+Rounding to 8 bits happens per row, not per matrix. One large weight then costs precision only in its own row.
+Nothing is computed in 8 bits: the numbers are widened again on loading, so this saves download time and not
+arithmetic.
+
+*Price:* a loaded network can be used but not trained on as if nothing had happened, because the optimizer's
+running averages are not stored. They would triple the file.
+
 ## The generative model predicts the picture
 
 Flow matching is usually taught with a network that outputs the direction. Turned into each other they are the same

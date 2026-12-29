@@ -172,6 +172,12 @@ export class WeightAverage {
     });
   }
 
+  /** Forgets everything but the current weights. */
+  restart(): void {
+    this.#updates = 0;
+    this.#parameters.forEach((p, i) => this.#average[i]!.set(p.data));
+  }
+
   /** Runs `work` with the averaged weights in place, then puts the current ones back. */
   use<T>(work: () => T): T {
     const current = this.#parameters.map((p) => p.data.slice());

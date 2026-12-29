@@ -1,0 +1,129 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Nothing may fail quietly in the background of any test.
+test.beforeEach(({ page }) => {
+  page.on("pageerror", (error) => {
+    throw error;
+  });
+});
+
+const figure = (page: Page, name: string) => page.locator("dt", { hasText: name }).locator("xpath=../dd");
+const percentOf = async (page: Page, name: string): Promise<number> =>
+  Number.parseFloat((await figure(page, name).textContent())!);
+
+test("shapes: the network learns the spirals by itself", async ({ page }) => {
+  await page.goto("./");
+  await expect.poll(() => percentOf(page, "Right on unseen points"), { timeout: 45_000 }).toBeGreaterThan(90);
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+});
+
+test("shapes: the network can be reshaped, looked into and restarted", async ({ page }) => {
+  await page.goto("./#shapes");
+  await page.getByRole("button", { name: "More layers" }).click();
+  await expect(page.getByRole("button", { name: "Layer 4, neuron 6" })).toBeVisible();
+  await page.getByRole("button", { name: "Fewer neurons in layer 4" }).click();
+  await expect(page.getByRole("button", { name: "Layer 4, neuron 6" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Layer 1, neuron 2" }).hover();
+  await expect(page.getByText("Layer 1, neuron 2", { exact: true })).toBeVisible();
+  // Still running after three restarts, and nothing complained.
+  await expect(page.locator(".progress")).toContainText("a second");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(page.locator(".progress")).toHaveText("0 steps");
+  await page.getByRole("button", { name: "One step" }).click();
+  await expect(page.locator(".progress")).toHaveText("1 step");
+});
+
+test("shapes: it learns points drawn by hand", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("radio", { name: "Draw my own" }).check();
+  await page.locator(".field").click({ position: { x: 40, y: 330 } });
+  await page.getByRole("button", { name: "Cool points" }).click();
+  await page.locator(".field").click({ position: { x: 330, y: 40 } });
+  await expect(figure(page, "Right on its own points")).toHaveText("100%", { timeout: 30_000 });
+});
+
+test("digits: it learns to read, and reads handwriting", async ({ page }) => {
+  await page.goto("./#digits");
+  await page.getByRole("button", { name: "Train", exact: true }).click();
+  await expect.poll(() => percentOf(page, "Right on 1,000 unseen digits"), { timeout: 50_000 }).toBeGreaterThan(88);
+  // A one: a single stroke, drawn off-centre.
+  const pad = (await page.getByRole("img", { name: "Draw a digit here" }).boundingBox())!;
+  await page.getByRole("button", { name: "Clear" }).click();
+  await page.mouse.move(pad.x + 70, pad.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(pad.x + 66, pad.y + 190, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.locator(".guesses .best b")).toHaveText("1");
+  await page.getByLabel("Show which ink decides").check();
+  await expect(page.getByText("What counts for and against a 1")).toBeVisible();
+  await page.getByRole("button", { name: /read as/ }).first().click();
+});
+
+test("text: it writes, improves and shows its attention", async ({ page }) => {
+  await page.goto("./#text");
+  await page.getByRole("button", { name: "Train", exact: true }).click();
+  await expect(page.locator(".writing li").first()).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel(/Look inside/).fill("My lord");
+  await expect(page.locator(".letters button")).toHaveCount(7);
+  await page.getByRole("button", { name: "Position 2, y" }).hover();
+  await expect(page.getByText("After “My” it expects")).toBeVisible();
+  await page.getByRole("button", { name: "Layer 2, head 3" }).click();
+  await expect(page.getByRole("button", { name: "Layer 2, head 3" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("text: it can be taught something else", async ({ page }) => {
+  await page.goto("./#text");
+  const learn = page.getByRole("button", { name: "Learn this" });
+  await page.getByLabel("Teach it something else").fill("too short");
+  await expect(learn).toBeDisabled();
+  await page.getByLabel("Teach it something else").fill("abc ".repeat(800));
+  await learn.click();
+  await page.getByLabel(/Look inside/).fill("abc xyz");
+  // Letters that the new text never used are not in its vocabulary.
+  await expect(page.locator(".letters button")).toHaveCount(4);
+});
+
+test("optimizers: the race runs, and starts where you click", async ({ page }) => {
+  await page.goto("./#optimizers");
+  await page.getByRole("radio", { name: "Saddle" }).check();
+  await expect(page.getByText("a saddle.")).toBeVisible();
+  await expect(page.locator(".progress")).toHaveText(/^[1-9]\d* steps/);
+  const before = await page.locator(".ground").textContent();
+  await page.locator(".map").click({ position: { x: 300, y: 60 } });
+  await expect(page.locator(".ground")).not.toHaveText(before!);
+});
+
+test("calculus: a formula becomes a graph with the right derivatives", async ({ page }) => {
+  await page.goto("./#calculus");
+  await page.getByLabel("f =").fill("x^2 * y");
+  await expect(page.getByRole("row", { name: "x 3.0000 2.0000 3.0000" })).toBeVisible();
+  await expect(page.locator(".vertex")).toHaveCount(4);
+  await expect(page.locator(".vertex .gradient")).toHaveCount(4, { timeout: 10_000 });
+  await page.getByLabel("f =").fill("x^2 *");
+  await expect(page.getByRole("alert")).toHaveText("The formula stops too early.");
+});
+
+test("the theme can be switched, and is remembered", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("./#calculus");
+  await page.getByRole("button", { name: "Dark" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(12, 18, 17)");
+});
+
+for (const width of [360, 720]) {
+  test(`every lab fits a screen ${width} pixels wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("./");
+    for (const lab of ["Digits", "Text", "Optimizers", "Calculus", "Shapes"]) {
+      await page.getByRole("navigation").getByRole("link", { name: lab }).click();
+      await expect(page.getByRole("main", { name: `${lab} lab` }).getByRole("heading", { level: 1 })).toBeVisible();
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), lab).toBeLessThanOrEqual(0);
+    }
+  });
+}

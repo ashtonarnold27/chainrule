@@ -1,0 +1,69 @@
+import { useId, type ReactNode } from "react";
+import type { Lab } from "../engine/useLab.ts";
+import { count } from "./format.ts";
+
+export function Choice<T extends string>(props: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: ReactNode }[];
+  onChange(value: T): void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="choice">
+      <legend>{props.label}</legend>
+      <div>
+        {props.options.map((o) => (
+          <label key={o.value}>
+            <input type="radio" name={name} checked={o.value === props.value} onChange={() => props.onChange(o.value)} />
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function Slider(props: {
+  label: ReactNode;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  show?: string;
+  onChange(value: number): void;
+}) {
+  return (
+    <label className="slider">
+      <span>{props.label}</span>
+      <output>{props.show ?? props.value}</output>
+      <input
+        type="range" min={props.min} max={props.max} step={props.step} value={props.value}
+        onChange={(e) => props.onChange(Number(e.target.value))}
+      />
+    </label>
+  );
+}
+
+/** Start, stop, one step, start over, and how far along it is. */
+export function Transport({ lab, limit }: { lab: Lab<any, any>; limit?: number }) {
+  const done = limit !== undefined && lab.steps >= limit;
+  return (
+    <div className="transport">
+      <button type="button" className="primary" disabled={!lab.frame || done} onClick={() => lab.run(!lab.running)}>
+        {lab.running ? "Pause" : done ? "Finished" : lab.steps > 0 ? "Continue" : "Train"}
+      </button>
+      <button type="button" disabled={lab.running || !lab.frame || done} onClick={lab.step}>
+        One step
+      </button>
+      <button type="button" disabled={!lab.frame} onClick={lab.reset}>
+        Start over
+      </button>
+      <p className="progress">
+        <b>{count(lab.steps)}</b> {lab.steps === 1 ? "step" : "steps"}
+        {lab.running && lab.rate > 0 && <span> at {count(Math.round(lab.rate))} a second</span>}
+      </p>
+      {lab.error && <p role="alert">Training stopped: {lab.error}</p>}
+    </div>
+  );
+}

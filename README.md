@@ -21,10 +21,11 @@ it learns.
 | **Handwriting** | Ask for a number and watch it appear out of noise, written by a small generative model that you trained half a minute ago. |
 | **Text** | Watch a 107,000-weight GPT go from noise to something like Shakespeare, one character at a time, and see what each attention head looks at. Or paste your own text. |
 | **Lookup** | Catch a transformer discovering, within seconds, how to look up what came next last time. Remove attention heads to see which ones it needs. |
+| **Addition** | Watch a network learn half of an addition table by heart, fail at the other half, and then suddenly find out how to add. See the circles it invents for that, and take them away. |
 | **Optimizers** | Race gradient descent, momentum, RMSProp, Adam and Newton's method down the same hill. |
 | **Calculus** | Type a formula and step through the chain rule on its graph, down to exact second derivatives. |
 
-In a hurry? Digits, Handwriting, Text and Lookup have a button that skips to a network trained earlier.
+In a hurry? Digits, Handwriting, Text, Lookup and Addition have a button that skips to a network trained earlier.
 The address of the Shapes and Calculus labs holds what you set up there, so copying it shares it.
 
 ![Six digits appearing out of noise, each above the most similar real digit](docs/images/handwriting.gif)
@@ -35,9 +36,11 @@ The address of the Shapes and Calculus labs holds what you set up there, so copy
 
 ## Experiments
 
-The library is also a place to ask questions. [docs/experiments.md](docs/experiments.md) has two, each run with
+The library is also a place to ask questions. [docs/experiments.md](docs/experiments.md) has three, each run with
 several seeds and repeatable with one command: how a two-layer transformer learns to look things up while a one-layer
-one cannot, and why the handwriting model predicts the picture and not the direction towards it.
+one cannot, when learning sums by heart turns into knowing how to add, and why the handwriting model predicts the picture and not the direction towards it.
+
+![The addition lab after training: the table of sums, and the circles that the network arranges the numbers in](docs/images/addition.jpg)
 
 ![The lookup lab, where each head of a small transformer can be inspected and removed](docs/images/lookup.jpg)
 
@@ -109,6 +112,7 @@ them again and prints this table.
 | Digits | 38 KB | 15 KB | 97.6% of unseen digits right | 97.6% |
 | Handwriting | 1,514 KB | 401 KB | 39 of 40 written digits read as asked | 39 of 40 |
 | Text | 424 KB | 120 KB | surprise 1.6154 per unseen character | 1.6157 |
+| Addition | 80 KB | 24 KB | 99.9% of sums never practised right | 100.0% |
 | Lookup | 238 KB | 72 KB | surprise 0.0030 per looked-up letter | 0.0032 |
 
 ## Run it

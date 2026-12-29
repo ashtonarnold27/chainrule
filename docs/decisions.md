@@ -101,4 +101,4 @@ compress. [The experiment](experiments.md) shows how much that matters.
 
 One scale is used for weights, activations, gradients and answers: warm above zero, cool below, the page's own
 colour at zero. The two were chosen by measuring that they stay distinct for colour-blind viewers. The
-optimizer race is the one exception, since there colour has to say who is who.
+exceptions are the optimizer race, where colour has to say who is who, and the sum on the Addition lab's circles.

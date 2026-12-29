@@ -195,6 +195,27 @@ for (const { lab, measure, least } of [
   });
 }
 
+test("addition: a trained network adds, and only with its circles", async ({ page }) => {
+  await page.goto("./#addition");
+  await page.getByRole("button", { name: "Skip to trained" }).click();
+  await expect.poll(() => percentOf(page, "Right on all other sums"), { timeout: 15_000 }).toBeGreaterThan(98);
+  await page.getByLabel("First number").fill("50");
+  await page.getByLabel("Second number").fill("12");
+  await expect(page.locator(".ask")).toContainText("3");
+  await expect(page.locator(".ask")).toContainText("sure, right.");
+  await page.locator(".sums").click({ position: { x: 3, y: 3 } });
+  await expect(page.getByLabel("First number")).toHaveValue("0");
+  await page.getByRole("radio", { name: "All but the circles" }).check();
+  await expect.poll(() => percentOf(page, "Right on all other sums")).toBeLessThan(15);
+});
+
+test("addition: it learns the practised half first", async ({ page }) => {
+  await page.goto("./#addition");
+  await page.getByRole("button", { name: "Train", exact: true }).click();
+  await expect.poll(() => percentOf(page, "Right on practised sums"), { timeout: 40_000 }).toBeGreaterThan(90);
+  expect(await percentOf(page, "Right on all other sums")).toBeLessThan(60);
+});
+
 test("handwriting and text: a trained network answers at once", async ({ page }) => {
   await page.goto("./#handwriting");
   await page.getByRole("button", { name: "Skip to trained" }).click();
@@ -249,7 +270,7 @@ for (const width of [360, 720]) {
   test(`every lab fits a screen ${width} pixels wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("./");
-    for (const lab of ["Digits", "Handwriting", "Text", "Lookup", "Optimizers", "Calculus", "Shapes"]) {
+    for (const lab of ["Digits", "Handwriting", "Text", "Lookup", "Addition", "Optimizers", "Calculus", "Shapes"]) {
       await page.getByRole("navigation").getByRole("link", { name: lab }).click();
       await expect(page.getByRole("main", { name: `${lab} lab` }).getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForTimeout(300);

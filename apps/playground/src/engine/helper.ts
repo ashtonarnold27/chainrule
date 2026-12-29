@@ -1,4 +1,5 @@
 import { serve, type Task } from "chainrule";
+import { additionTask } from "../labs/addition/session.ts";
 import { digitsTask } from "../labs/digits/session.ts";
 import { handwritingTask } from "../labs/handwriting/session.ts";
 import { lookupTask } from "../labs/lookup/session.ts";
@@ -12,6 +13,7 @@ export interface Job {
 }
 
 const tasks: Record<string, (spec: any) => Task<any>> = {
+  addition: additionTask,
   digits: digitsTask,
   handwriting: handwritingTask,
   lookup: lookupTask,

@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { digits } from "../experiments/digits.ts";
 import type { Session } from "../apps/playground/src/engine/protocol.ts";
+import { AdditionSession } from "../apps/playground/src/labs/addition/session.ts";
 import { DigitsSession } from "../apps/playground/src/labs/digits/session.ts";
 import { HandwritingSession } from "../apps/playground/src/labs/handwriting/session.ts";
 import { LookupSession } from "../apps/playground/src/labs/lookup/session.ts";
@@ -26,6 +27,10 @@ const labs: Record<string, { open(): Session<any, any>; score(session: any): str
   text: {
     open: () => new TextSession({ text: readFileSync(new URL("shakespeare.txt", data), "utf8"), seed: 1 }),
     score: (s: TextSession) => `surprise ${s.judge().toFixed(4)} on unseen text`,
+  },
+  addition: {
+    open: () => new AdditionSession({ decay: 3, seed: 1 }),
+    score: (s: AdditionSession) => `${(s.frame().right.unseen * 100).toFixed(1)}% right on unseen sums`,
   },
   lookup: {
     open: () => new LookupSession({ layers: 2, seed: 4 }),

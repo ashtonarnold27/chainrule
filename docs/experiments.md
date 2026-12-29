@@ -6,6 +6,7 @@ nothing. The raw numbers are in `experiments/results`.
 ```sh
 node experiments/induction.ts     # about 8 minutes on 4 cores
 node experiments/flow-target.ts   # about 3 minutes
+node experiments/grokking.ts    # about 8 minutes
 node experiments/plot.ts          # draws the figures
 ```
 
@@ -47,6 +48,45 @@ learned that recent tokens are likely to return.
 
 The **Lookup** lab in the playground is this experiment, live, with 26 letters. Type a word, begin it again, and remove
 heads yourself.
+
+## When does learning by heart turn into a method?
+
+**Question.** Networks trained on part of an addition table can get every practised sum right, stay hopeless at the rest,
+and much later start to get those right too. [Power et al. (2022)](https://arxiv.org/abs/2201.02177) called this
+grokking. What brings it about, and what does the network find?
+
+**Setup.** Sums on a clock with 59 hours: 45 + 30 is 16. A vector for each number, one hidden layer of 128, squared
+([Gromov, 2023](https://arxiv.org/abs/2301.02679) used the same kind of network). It practises half of all sums, all of them
+in every step. If it practises a + b, then b + a is practised too, so the other half is really new. 2,000 steps, five
+strengths of the pull that shrinks weights towards zero (weight decay), five seeds each.
+
+![Right answers on new sums during training, and with parts removed](images/grokking.svg)
+
+**Result.** All 25 networks know their half after 60 to 80 steps, when they get at most 0.2% of the new sums right. What comes next
+depends on the pull. Without it nothing comes: below 0.4% after 2,000 steps. With a pull of 3, 90% of the new sums are right after 440 to 730
+steps, and at least 99% in the end. Knowing by heart takes large weights and a method gets by with small ones, so the pull
+favours the method.
+
+**What is the method?** Take the vectors apart into waves that go around 1 to 29 times while counting from 0 to 58. A
+few waves come to stand out, each placing the numbers on a circle, where adding is turning.
+[Nanda et al. (2023)](https://arxiv.org/abs/2301.05217) found the same in a transformer. To test that the circles do the work, the trained networks answered with only the six strongest, and with
+everything but those:
+
+| Pull | Everything | Only six circles | All but the circles |
+| ---: | ---: | ---: | ---: |
+| 0 | 0% | 4 to 8% | 0% |
+| 0.5 | 29 to 73% | 35 to 85% | 1 to 3% |
+| 1 | 82 to 97% | 69 to 92% | 2 to 3% |
+| 2 | 99 to 100% | 93 to 98% | 4 to 10% |
+| 3 | 99 to 100% | 95 to 100% | 2 to 5% |
+
+**A surprise.** With a pull of 0.5, *removing* everything but the circles makes all five networks better at new sums. The method is
+already there, drowned out by what was learned by heart.
+
+**What it does not show.** One size of clock, one share of practised sums and one learning rate. The chance level is 1.7%, so
+the last column is slightly above it in places: more than six circles carry something, or the vectors' average does.
+
+The **Addition** lab is this experiment with a pull of 3 or of nothing.
 
 ## Predict the picture, or the direction?
 

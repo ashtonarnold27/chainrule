@@ -1,6 +1,7 @@
 import { Random } from "chainrule";
 import { describe, expect, test } from "vitest";
 import { History } from "../src/engine/history.ts";
+import { AdditionSession, HOURS, practice, waves } from "../src/labs/addition/session.ts";
 import { centre } from "../src/labs/digits/data.ts";
 import { DigitsSession } from "../src/labs/digits/session.ts";
 import { DATASETS, sample } from "../src/labs/shapes/datasets.ts";
@@ -19,6 +20,48 @@ test("a saved network carries on where it was", async () => {
   expect(copy.frame().history).toEqual(JSON.parse(
     JSON.stringify(trained.frame().history, (_, v) => (typeof v === "number" ? Number(v.toPrecision(4)) : v)),
   ));
+});
+
+describe("addition", () => {
+  test("half of the sums are practised, and a sum is never practised one way round only", () => {
+    const seen = practice(new Random(3));
+    expect(seen.reduce((n, v) => n + v, 0) / seen.length).toBeCloseTo(0.5, 1);
+    for (let i = 0; i < seen.length; i++) {
+      expect(seen[i]).toBe(seen[(i % HOURS) * HOURS + Math.floor(i / HOURS)]);
+    }
+  });
+
+  test("a wave put into the vectors is found, and nothing else", () => {
+    const vectors = new Float32Array(HOURS * 2);
+    for (let n = 0; n < HOURS; n++) {
+      vectors[2 * n] = 3 + 2 * Math.cos((2 * Math.PI * 7 * n) / HOURS);
+      vectors[2 * n + 1] = 2 * Math.sin((2 * Math.PI * 7 * n) / HOURS);
+    }
+    const [first, second] = waves(vectors);
+    expect(first!.turns).toBe(7);
+    expect(first!.share).toBeCloseTo(1, 6);
+    expect(second!.share).toBeCloseTo(0, 6);
+    expect(first!.cos[0]).toBeCloseTo(2, 5);
+    expect(first!.sin[1]).toBeCloseTo(2, 5);
+  });
+
+  test("it learns by heart first, then how to add, and adds with its circles", async () => {
+    const session = new AdditionSession({ decay: 3, seed: 1 });
+    const right = (parts: "all" | "clocks" | "rest") => {
+      session.tell({ a: 1, b: 2, parts });
+      return session.frame().right;
+    };
+    for (let i = 0; i < 150; i++) await session.step();
+    expect(right("all").seen).toBeGreaterThan(0.99);
+    expect(right("all").unseen).toBeLessThan(0.05);
+    for (let i = 0; i < 700; i++) await session.step();
+    expect(right("all").unseen).toBeGreaterThan(0.95);
+    expect(right("clocks").unseen).toBeGreaterThan(0.85);
+    expect(right("rest").unseen).toBeLessThan(0.15);
+    // Looking without some parts changes nothing for good.
+    expect(right("all").unseen).toBeGreaterThan(0.95);
+    expect(session.frame().answers[0]!.sum).toBe(3);
+  });
 });
 
 describe("links", () => {

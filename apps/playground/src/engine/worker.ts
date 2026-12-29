@@ -1,3 +1,4 @@
+import { AdditionSession } from "../labs/addition/session.ts";
 import { DigitsSession } from "../labs/digits/session.ts";
 import { HandwritingSession } from "../labs/handwriting/session.ts";
 import { LookupSession } from "../labs/lookup/session.ts";
@@ -11,6 +12,7 @@ const labs: Record<string, (config: any, hire: Hire) => Session<any, any>> = {
   digits: (config, hire) => new DigitsSession(config, hire),
   handwriting: (config, hire) => new HandwritingSession(config, hire),
   lookup: (config, hire) => new LookupSession(config, hire),
+  addition: (config, hire) => new AdditionSession(config, hire),
   text: (config, hire) => new TextSession(config, hire),
 };
 

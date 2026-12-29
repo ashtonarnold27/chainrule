@@ -74,3 +74,28 @@ figure("induction", "Loss and attention during training, for transformers with o
   panel(0, { ...steps, title: "Surprise at the repeated part", top: 4, ticks: [0, 1, 2, 3, 4], show: String, series: curves("loss", [12, 26]) }),
   panel(W + 30, { ...steps, title: "Attention to what came next last time", top: 1, ticks: [0, 0.25, 0.5, 0.75, 1], show: (v) => `${v * 100}%`, series: curves("lookup", [12, 16]) }),
 ]);
+
+type Right = { seen: number; unseen: number };
+const grokking = read<{ decay: number; seed: number; all: Right; clocks: Right; rest: Right; curve: { step: number; unseen: number }[] }>("grokking");
+// One hue, darker for a stronger pull.
+const shades: Record<number, string> = { 0: "#8a9496", 0.5: "#e3a493", 1: "#d97c65", 2: "#c8402a", 3: "#7d2214" };
+/** Where to write each pull, as the lowest free height in percent. The curves are too close for labels of their own. */
+const written: Record<number, number> = { 3: 58, 2: 51, 1: 44, 0.5: 37, 0: 4 };
+const parts = (key: "all" | "clocks" | "rest", color: string, label: string, lift: number, shift: number): Series => ({
+  color, label, at: 2, lift, dots: true, points: grokking.map((r) => [r.decay + shift, r[key].unseen]),
+});
+figure("grokking", "Right answers on sums never practised, during training and with parts of the network's numbers removed", [
+  panel(0, {
+    x: (s) => s / 2000, marks: [0, 500, 1000, 1500, 2000], axis: "training steps",
+    title: "Right on sums never practised", top: 100, ticks: [0, 25, 50, 75, 100], show: (v) => `${v}%`,
+    series: grokking.map((r) => ({
+      color: shades[r.decay]!, at: 1600, label: r.seed === 1 ? `pull ${r.decay}` : "",
+      lift: ((written[r.decay]! - r.curve.find((c) => c.step === 1600)!.unseen) / 100) * (H - TOP - BOTTOM), points: r.curve.map((c) => [c.step, c.unseen]),
+    })),
+  }),
+  panel(W + 30, {
+    x: (d) => 0.06 + (d / 3) * 0.88, marks: [0, 1, 2, 3], axis: "pull towards zero",
+    title: "The same after training, by what it may use", top: 1, ticks: [0, 0.25, 0.5, 0.75, 1], show: (v) => `${v * 100}%`,
+    series: [parts("all", INK, "everything", -34, -0.05), parts("clocks", WARM, "six circles", -48, 0.05), parts("rest", COOL, "all but the circles", 14, 0)],
+  }),
+]);

@@ -1,0 +1,73 @@
+# Decisions
+
+Each one with its reason and its price.
+
+## Gradient rules are built from the operations themselves
+
+The usual shortcut is to write each backward step as a raw loop. It is quicker to run, but it is a dead end:
+the result has no graph, so it cannot be differentiated again. Here every rule uses recorded operations. That
+gives derivatives of any order, and each rule is short enough to check by eye.
+
+*Price:* more small arrays in the backward pass than hand-fused loops would need.
+
+## Dense arrays, no strided views
+
+PyTorch can transpose or slice without copying, by changing how it steps through memory. Then every
+operation has to cope with every layout. Here values always lie in order, only the operations that move data
+think about strides, and everything else is a single loop. The one place where views would matter most,
+transposed matrix products, is covered by flags on the kernel.
+
+*Price:* `slice` and `permute` copy.
+
+## Copy in, compute, copy out
+
+Tensors live in ordinary JavaScript arrays. The WebAssembly side has one scratch area that every call reuses.
+Keeping tensors in WebAssembly memory would save the copies, but JavaScript cannot tell when a tensor dies
+there, so users would have to free them by hand. For a product of n x n matrices the copy costs n² and the
+work n³, so it hardly shows. Below about 2,000 multiplications the plain loop runs instead.
+
+*Price:* cheap operations such as `add` gain nothing from WebAssembly, so they stay in JavaScript.
+
+## WebAssembly rather than the graphics card
+
+A graphics card wins on large models. These are small, with hundreds of short operations per step, and a good
+part of the gain would go into starting them and reading back results for every frame. WebAssembly SIMD works in
+every current browser, gives the same numbers everywhere, and can be tested without a graphics card.
+
+*Price:* a ceiling on size. A few hundred thousand weights is comfortable, millions are not.
+
+## No fused multiply-add
+
+Relaxed SIMD could nearly double the matrix kernel's peak speed, but it lets each processor round differently.
+Then the same seed would train a different network on another machine, and tests could only compare roughly.
+
+## Channels last
+
+Images are stored as height, width, channels. A window's rows are then unbroken stretches of memory, and the
+matrix product's output is already in the right order. PyTorch puts channels first by default, so the
+comparison tests rearrange on the way in and out.
+
+## 64-bit numbers exist only to check 32-bit ones
+
+Training uses 32 bits. But a gradient measured by nudging inputs has only two or three good digits in 32 bits,
+which hides real mistakes. In 64 bits it has nine. Every operation accepts both.
+
+This paid for itself. The rule for the second derivative of `gelu` used $x$ where it needed $x^2$. Training never
+uses that rule, so nothing would have looked wrong. The second-derivative check failed at once.
+
+## Memory reuse was tried and dropped
+
+Profiling suggested that a transformer step loses time to fresh arrays, so a pool was built to reuse them. The
+step went from 67 to 65 ms, and the pool added a rule that users could break: nothing made inside a step may be
+kept. That was not worth 4%. The profile's other suspect, one-at-a-time `exp` and `tanh`, gave 20%.
+
+## The compiled kernels are in the repository
+
+Anyone can then run the project with Node alone. The risk is that the file and its source drift apart, so
+continuous integration rebuilds it with the same compiler version and compares.
+
+## Colour means sign
+
+One scale is used for weights, activations, gradients and answers: warm above zero, cool below, the page's own
+colour at zero. The two were chosen by measuring that they stay distinct for colour-blind viewers. The
+optimizer race is the one exception, since there colour has to say who is who.
